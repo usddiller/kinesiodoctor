@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Главная{% endblock %}
+
+{% block content %}
+<section class="card hero">
+  <div>
+    <span class="pill">Кинезиологический подход</span>
+    <h1 class="title">Кинезиологическая коррекция нарушений</h1>
+
+    <p class="lead" style="margin-bottom:10px">
+      Кинезиологическая коррекция включает работу с:
+    </p>
+    <ul style="margin:0 0 12px 18px; line-height:1.6;">
+      <li>нарушениями опорно-двигательного аппарата и суставными дисфункциями;</li>
+      <li>дисфункциями вегетативной нервной системы;</li>
+      <li>патологической активностью примитивных рефлексов;</li>
+      <li>эмоциональными и иными нарушениями целостности организма;</li>
+      <li>с применением свето-цветового воздействия.</li>
+    </ul>
+
+
+  </div>
+
+  <div class="service card" style="padding:18px">
+    <div style="white-space:pre-wrap">{{ hp.body }}</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Перечень услуг</h2>
+
+  <div class="services" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Кинезиологический скрининг и диагностика</h4>
+      <p style="margin:0;color:#495057">Оценка биомеханики, выявление функциональных дисбалансов.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Кинезиологическая коррекция осанки</h4>
+      <p style="margin:0;color:#495057">Выравнивание постуральных цепей, разгрузка перегруженных сегментов.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Кинезиологическая коррекция суставных дисфункций</h4>
+      <p style="margin:0;color:#495057">Оптимизация объёма и качества движений в суставах.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Нормализация мышечного тонуса и баланса</h4>
+      <p style="margin:0;color:#495057">Активация слабых и релаксация гипертонусных мышц.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Восстановление двигательных паттернов</h4>
+      <p style="margin:0;color:#495057">Перенастройка координации и устойчивости движений.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Работа с вегетативной нервной системой</h4>
+      <p style="margin:0;color:#495057">Регуляция симпато-парасимпатического баланса.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Снижение активности примитивных рефлексов</h4>
+      <p style="margin:0;color:#495057">Коррекция сохранённых ранних рефлекторных реакций.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Кинезиологические техники для регуляции эмоций</h4>
+      <p style="margin:0;color:#495057">Стабилизация эмоциональных реакций и стресс-ответа.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Свето-цветовое воздействие</h4>
+      <p style="margin:0;color:#495057">Спектральные протоколы как часть кинезиологической коррекции.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Кинезиологический лимфодренаж</h4>
+      <p style="margin:0;color:#495057">Антиотёчная поддержка и улучшение трофики тканей.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Кинезиологическая профилактика перегрузок</h4>
+      <p style="margin:0;color:#495057">Поддержка активных пользователей и спортсменов.</p>
+    </div>
+
+    <div class="service card" style="padding:14px">
+      <h4 style="margin:0 0 6px">Индивидуальные домашние программы</h4>
+      <p style="margin:0;color:#495057">Подбор упражнений для закрепления результата.</p>
+    </div>
+  </div>
+</section>
+<script>
+  document.addEventListener('DOMContentLoaded', ()=>{
+    document.querySelectorAll('.services .service.card').forEach(card=>{
+      card.addEventListener('click', e=>{
+        card.classList.toggle('open');
+      });
+    });
+  });
+  </script>
+
+
+{% endblock %}

@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Заявки пациентов{% endblock %}
+{% block content %}
+<style>
+  /* Вводы и базовая сетка */
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.input, input[type="date"] {
+  height: 38px;
+  padding: 6px 10px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #fff;
+  color: #111;
+}
+.input:focus, input[type="date"]:focus {
+  outline: none;
+  border-color: #0e4243;
+  box-shadow: 0 0 0 3px rgba(14,66,67,.15);
+}
+
+/* Кнопки в стиле хедера */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background .15s, color .15s, border-color .15s, opacity .15s;
+}
+.btn:disabled { opacity: .6; cursor: default; }
+
+/* вариации */
+.btn-primary {
+  background: #0e4243;
+  color: #fff;
+  border-color: #0e4243;
+}
+.btn-primary:hover { background: #106061; border-color: #106061; }
+
+.btn-outline {
+  background: #fff;
+  color: #0e4243;
+  border-color: #0e4243;
+}
+.btn-outline:hover { background: #e6f3f3; }
+
+.btn-danger {
+  background: #b42318;
+  color: #fff;
+  border-color: #b42318;
+}
+.btn-danger:hover { background: #8f1c13; border-color: #8f1c13; }
+
+/* Контейнер списка */
+.list-wrap {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* Карточка заявки */
+.app-card {
+  border: 1px solid #e6e8eb;
+  border-radius: 10px;
+  padding: 12px;
+  background: #fff;
+}
+.app-top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.app-time { font-weight: 700; }
+.app-status {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid;
+}
+.app-status.pending { color:#8a5a00; background:#fff8e1; border-color:#ffd55e; }
+.app-status.confirmed { color:#0e4d1a; background:#e6f6ea; border-color:#9be0b5; }
+.app-status.cancelled { color:#7a1d1d; background:#fdecec; border-color:#f3a6a6; }
+
+.app-meta { color:#475467; margin-top: 6px; font-size: 14px; }
+.app-desc { margin-top: 6px; font-size: 14px; color:#111; }
+
+.app-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Скелетон загрузки */
+.skel {
+  border: 1px solid #e6e8eb;
+  border-radius: 10px;
+  padding: 12px;
+  background: #fff;
+}
+.skel-line {
+  height: 12px;
+  background: linear-gradient(90deg,#f2f4f7, #e9eef2, #f2f4f7);
+  background-size: 200% 100%;
+  animation: skel 1.2s ease-in-out infinite;
+  border-radius: 6px;
+  margin: 8px 0;
+}
+@keyframes skel {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+</style>
+<div class="card">
+  <h2>Заявки на выбранную дату</h2>
+
+  <div class="row">
+    <label for="a-date">Дата</label>
+    <input type="date" id="a-date" class="input">
+    <button id="a-load" class="btn btn-primary">Показать заявки</button>
+  </div>
+
+  <div id="a-list" class="list-wrap"></div>
+</div>
+
+<script>
+(function(){
+  function getCookie(name) {
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  const aDate = document.getElementById('a-date');
+  const aLoad = document.getElementById('a-load');
+  const aList = document.getElementById('a-list');
+
+  const fmtDateTime = (iso) => {
+    try {
+      const d = new Date(iso);
+      const dd = d.toLocaleDateString('ru-RU', { year:'numeric', month:'2-digit', day:'2-digit' });
+      const tt = d.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+      return `${dd} · ${tt}`;
+    } catch { return iso; }
+  };
+
+  function skeleton(count=3){
+    aList.innerHTML = Array.from({length:count}).map(()=>`
+      <div class="skel">
+        <div class="skel-line" style="width:40%"></div>
+        <div class="skel-line" style="width:80%"></div>
+        <div class="skel-line" style="width:60%"></div>
+      </div>
+    `).join('');
+  }
+
+  function statusClass(s){
+    const v = String(s||'').toLowerCase();
+    if (v.includes('confirm')) return 'confirmed';
+    if (v.includes('cancel')) return 'cancelled';
+    return 'pending';
+  }
+
+  async function loadAppointments() {
+    if (!aDate.value) return;
+    skeleton(3);
+
+    let res, data;
+    try {
+      res = await fetch(`/api/schedule/doctor/appointments/?date=${aDate.value}`);
+      data = await res.json();
+    } catch(e) {
+      aList.innerHTML = '<div class="app-card">Ошибка сети</div>';
+      return;
+    }
+
+    if (!res.ok) {
+      aList.innerHTML = `<div class="app-card">${(data && data.detail) || 'Ошибка'}</div>`;
+      return;
+    }
+
+    const items = data.appointments || [];
+    if (!items.length) {
+      aList.innerHTML = `<div class="app-card">Заявок нет</div>`;
+      return;
+    }
+
+    aList.innerHTML = items.map(it => {
+      const stClass = statusClass(it.status);
+      const time = fmtDateTime(it.start_iso);
+      const canConfirm = stClass !== 'confirmed';
+      const canCancel = stClass !== 'cancelled';
+      return `
+        <div class="app-card">
+          <div class="app-top">
+            <div class="app-time">${time}</div>
+            <div class="app-status ${stClass}">${it.status}</div>
+          </div>
+          <div class="app-meta">${it.patient_name || '—'} · ${it.patient_phone || '—'} · ${it.patient_email || '—'}</div>
+          ${it.description ? `<div class="app-desc">${it.description}</div>` : ``}
+          <div class="app-actions">
+            <button class="btn btn-outline" data-id="${it.id}" data-action="confirm" ${!canConfirm ? 'disabled' : ''}>Подтвердить</button>
+            <button class="btn btn-danger" data-id="${it.id}" data-action="cancel" ${!canCancel ? 'disabled' : ''}>Отменить</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    aList.querySelectorAll('.app-actions .btn').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const id = btn.getAttribute('data-id');
+        const action = btn.getAttribute('data-action');
+        const label = action === 'confirm' ? 'подтвердить' : 'отменить';
+        if (!confirm(`Вы уверены, что хотите ${label} запись #${id}?`)) return;
+
+        btn.disabled = true;
+        try {
+          const res2 = await fetch(`/api/schedule/doctor/appointments/?id=${id}`, {
+            method:'PATCH',
+            headers:{'Content-Type':'application/json','X-CSRFToken': csrftoken},
+            body: JSON.stringify({action})
+          });
+          const d2 = await res2.json();
+          if (!res2.ok) { alert(d2.detail || 'Ошибка'); btn.disabled = false; return; }
+          await loadAppointments();
+        } catch(e) {
+          alert('Ошибка сети');
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  // Установим сегодняшнюю дату по умолчанию и автозагрузка
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth()+1).padStart(2,'0');
+  const dd = String(today.getDate()).padStart(2,'0');
+  aDate.value = `${yyyy}-${mm}-${dd}`;
+
+  aLoad.addEventListener('click', loadAppointments);
+  // Автоподгрузка при смене даты
+  aDate.addEventListener('change', loadAppointments);
+  // Первая загрузка
+  loadAppointments();
+})();
+</script>
+{% endblock %}

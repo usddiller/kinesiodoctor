@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}Запись на приём{% endblock %}
+{% block content %}
+<style>/* Общий стиль кнопок */
+  button,
+  .main-nav a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    border: none;
+  }
+
+  /* Основные цвета */
+  button.primary, .main-nav a.primary {
+    background: #0e4243;
+    color: #fff;
+  }
+  button.primary:hover, .main-nav a.primary:hover {
+    background: #106061;
+  }
+
+  /* Второстепенные (слоты времени) */
+  button.secondary {
+    background: #fff;
+    color: #0e4243;
+    border: 1px solid #0e4243;
+  }
+  button.secondary:hover {
+    background: #e6f3f3;
+  }
+
+  /* Активная кнопка (выбранный слот) */
+  button.success {
+    background: #0b6ef3;
+    color: #fff;
+  }
+  button.success:hover {
+    background: #095dc7;
+  }
+  </style>
+<div class="card" style="background-color:rgba(0,0,0,0.7)">
+  <h2>Запись на приём</h2>
+
+  <div id="form-errors" class="flash error" style="display:none;"></div>
+  <div id="form-success" class="flash success" style="display:none;"></div>
+
+  <form id="book-form" onsubmit="return false" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    <input type="hidden" id="doctor_id" value="{{ doctor_id }}">
+
+    <div class="row">
+      <label for="date">Дата</label>
+      <input type="date" id="date" required>
+    </div>
+
+    <div id="slots-wrap" class="row" style="align-items:flex-start; display:none;">
+      <label>Свободные слоты</label>
+      <div id="slots" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+    </div>
+
+    <div class="row">
+      <label for="name">Имя</label>
+      <input type="text" id="name" placeholder="Иван Иванов" required>
+    </div>
+    <div class="row">
+      <label for="phone">Телефон</label>
+      <input type="tel" id="phone" placeholder="+7 777 123 45 67" required>
+    </div>
+    <div class="row">
+      <label for="email">E-mail</label>
+      <input type="email" id="email" placeholder="patient@example.com" required>
+    </div>
+    <div class="row">
+      <label for="description">Описание</label>
+      <textarea id="description" rows="3" placeholder="Коротко опишите проблему (необязательно)"></textarea>
+    </div>
+
+    <div class="row">
+      <label for="attachments">Анализы/файлы</label>
+      <input id="attachments" type="file" name="attachments" multiple
+             accept="image/*,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    </div>
+    <p style="margin:-6px 0 10px 0;color:#6c757d;">Можно выбрать несколько файлов (фото, PDF, DOC/XLS). Они придут врачу на почту.</p>
+
+    <div class="row">
+      <button id="submit" type="submit" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:12px 20px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Записаться</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function(){
+  // --- helpers ---
+  function getCookie(name) {
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  const el = (id)=>document.getElementById(id);
+  const doctorId = el('doctor_id').value;
+  const dateEl = el('date');
+  const slotsWrap = el('slots-wrap');
+  const slotsBox = el('slots');
+  const errorsBox = el('form-errors');
+  const okBox = el('form-success');
+  const submitBtn = el('submit');
+  const attachInput = el('attachments');
+
+  let selectedTime = null; // "HH:MM"
+  let lastSlots = [];      // ISO strings from API
+
+  function showError(msg){
+    errorsBox.style.display = 'block';
+    errorsBox.textContent = msg;
+    okBox.style.display = 'none';
+  }
+  function clearError(){
+    errorsBox.style.display = 'none';
+    errorsBox.textContent = '';
+  }
+  function showOk(msg){
+    okBox.style.display = 'block';
+    okBox.textContent = msg;
+    errorsBox.style.display = 'none';
+  }
+
+  function renderSlots(isoList){
+    slotsBox.innerHTML = '';
+    selectedTime = null;
+
+    if (!isoList || !isoList.length){
+      slotsWrap.style.display = 'block';
+      slotsBox.innerHTML = '<div style="color:#6c757d;">Свободных слотов нет</div>';
+      return;
+    }
+
+    isoList.forEach(iso=>{
+      const d = new Date(iso);
+      const hh = String(d.getHours()).padStart(2,'0');
+      const mm = String(d.getMinutes()).padStart(2,'0');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'secondary';
+      btn.textContent = `${hh}:${mm}`;
+      btn.style.minWidth = '80px';
+
+      btn.addEventListener('click', ()=>{
+        slotsBox.querySelectorAll('button').forEach(b=> b.classList.remove('success'));
+        btn.classList.add('success');
+        selectedTime = `${hh}:${mm}`;
+      });
+
+      slotsBox.appendChild(btn);
+    });
+
+    slotsWrap.style.display = 'block';
+  }
+
+  async function loadSlots(){
+    clearError();
+    slotsWrap.style.display = 'none';
+    slotsBox.innerHTML = '';
+
+    const dateVal = dateEl.value;
+    if (!doctorId){
+      showError('Не найден доктор. Обратитесь к администратору.');
+      return;
+    }
+    if (!dateVal){
+      showError('Выберите дату.');
+      return;
+    }
+
+    const url = `/api/schedule/public/availability/?doctor=${doctorId}&date=${dateVal}`;
+    let res, data;
+    try{
+      res = await fetch(url);
+      data = await res.json();
+    }catch(e){
+      showError('Ошибка сети при загрузке слотов.');
+      return;
+    }
+    if (!res.ok){
+      showError(data && data.detail ? data.detail : 'Ошибка при загрузке слотов.');
+      return;
+    }
+
+    lastSlots = (data && data.slots) || [];
+    renderSlots(lastSlots);
+  }
+
+  // Автозагрузка слотов при выборе даты
+  dateEl.addEventListener('change', loadSlots);
+
+  // Отправка формы
+  document.getElementById('book-form').addEventListener('submit', async ()=>{
+    clearError();
+    showOk('');
+
+    if (!doctorId){ showError('Доктор не найден.'); return; }
+    if (!dateEl.value){ showError('Выберите дату.'); return; }
+    if (!selectedTime){ showError('Выберите слот времени.'); return; }
+
+    const name = el('name').value.trim();
+    const phone = el('phone').value.trim();
+    const email = el('email').value.trim();
+    const description = el('description').value.trim();
+
+    if (!name || !phone || !email){
+      showError('Заполните имя, телефон и e-mail.');
+      return;
+    }
+
+    // Готовим FormData для multipart (чтобы файлы передались)
+    const fd = new FormData();
+    fd.append('doctor_id', doctorId);
+    fd.append('date', dateEl.value);   // YYYY-MM-DD
+    fd.append('time', selectedTime);   // HH:MM
+    fd.append('name', name);
+    fd.append('phone', phone);
+    fd.append('email', email);
+    fd.append('description', description);
+
+    // файлы
+    if (attachInput.files && attachInput.files.length){
+      for (const f of attachInput.files){
+        fd.append('attachments', f, f.name);
+      }
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Отправка...';
+
+    let res, data;
+    try{
+      res = await fetch('/api/schedule/public/appointments/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrftoken }, // НЕ ставим Content-Type, пусть браузер проставит границы multipart
+        body: fd
+      });
+      data = await res.json();
+    }catch(e){
+      showError('Ошибка сети при отправке заявки.');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Записаться';
+      return;
+    }
+
+    if (!res.ok){
+      const msg = (data && (data.detail ||
+                 (typeof data === 'object' ? Object.entries(data).map(([k,v])=> `${k}: ${Array.isArray(v)?v.join(', '):v}`).join('; ') : '')))
+                 || 'Ошибка при создании заявки.';
+      showError(msg);
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Записаться';
+      return;
+    }
+
+    // Успех
+    showOk('Заявка отправлена! Мы отправили подтверждение на ваш e-mail. Файлы доставлены врачу.');
+    // Очистим контактные поля и файлы, слоты перезагрузим чтобы занятые исчезли
+    el('name').value = '';
+    el('phone').value = '';
+    el('email').value = '';
+    el('description').value = '';
+    attachInput.value = '';
+    await loadSlots();
+
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Записаться';
+  });
+
+  // Если дата уже выбрана по умолчанию — подгрузим слоты сразу (удобно при возврате на страницу)
+  if (dateEl.value) { loadSlots(); }
+})();
+</script>
+{% endblock %}

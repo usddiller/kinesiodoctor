@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Пост врача{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>Пост врача</h2>
+
+  <form id="post-form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="row">
+      <label>Заголовок</label>
+      {{ form.title }}
+    </div>
+    <div class="row">
+      <label>Текст</label>
+      {{ form.text }}
+    </div>
+    <div class="row">
+      <label>Опубликован</label>
+      {{ form.published }}
+    </div>
+
+    {% if object %}
+      <hr>
+      <h3>Текущие файлы</h3>
+      {% if object.media.all %}
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;">
+          {% for m in object.media.all %}
+            <label style="display:block;border:1px solid #e9ecef;border-radius:10px;padding:10px;">
+              {% if m.kind == "image" %}
+                <img src="{{ m.file.url }}" alt="" style="width:100%;height:120px;object-fit:cover;border-radius:8px;">
+              {% else %}
+                <video src="{{ m.file.url }}" style="width:100%;height:120px;object-fit:cover;border-radius:8px;" muted></video>
+              {% endif %}
+              <div style="margin-top:6px;display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" name="delete_media" value="{{ m.id }}" id="del{{ m.id }}">
+                <span>Удалить</span>
+              </div>
+            </label>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p>Нет файлов.</p>
+      {% endif %}
+    {% endif %}
+
+    <hr>
+    <h3 style="margin:0 0 8px;">Добавить новые файлы</h3>
+    <p style="margin:0 0 10px;color:#6c757d;">
+      Можно добавлять файлы сколько угодно раз. Каждый следующий инпут не перезаписывает предыдущие.
+    </p>
+
+    <div id="files-container" style="display:flex;flex-direction:column;gap:10px;">
+      <!-- Первый рабочий инпут -->
+      <div class="file-row" style="display:flex;gap:10px;align-items:center;">
+        <input type="file" name="media_files" multiple
+               accept="image/*,video/mp4,video/webm,video/ogg">
+        <span class="file-row__names" style="color:#6c757d;flex:1 1 auto;min-height:1em;"></span>
+        <button type="button" class="secondary file-row__remove" aria-label="Удалить инпут" style="display:none;">Удалить</button>
+      </div>
+    </div>
+
+    <div style="margin-top:8px;">
+      <button type="button" id="add-input" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Добавить ещё инпут</button>
+    </div>
+
+    <div class="row" style="margin-top:16px; gap:10px;">
+      <button type="submit" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:12px 20px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Сохранить</button>
+      <a href="{% url 'content:posts_list' %}" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Отмена</a>
+      <button type="button" id="clear-all-inputs" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:12px 20px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Очистить все новые инпуты</button>
+    </div>
+
+    <p id="status" style="margin-top:10px;color:#6c757d"></p>
+  </form>
+</div>
+
+<script>
+(function(){
+  const container = document.getElementById('files-container');
+  const addBtn = document.getElementById('add-input');
+  const clearBtn = document.getElementById('clear-all-inputs');
+  const form = document.getElementById('post-form');
+  const statusEl = document.getElementById('status');
+
+  function updateNames(row){
+    const input = row.querySelector('input[type="file"]');
+    const label = row.querySelector('.file-row__names');
+    if (!input || !label) return;
+    if (!input.files || !input.files.length){
+      label.textContent = '';
+      return;
+    }
+    const names = Array.from(input.files).map(f => f.name).join(', ');
+    label.textContent = names;
+  }
+
+  function bindRow(row){
+    const input = row.querySelector('input[type="file"]');
+    const removeBtn = row.querySelector('.file-row__remove');
+    if (input){
+      input.addEventListener('change', () => updateNames(row));
+    }
+    if (removeBtn){
+      removeBtn.addEventListener('click', () => {
+        row.remove();
+      });
+    }
+  }
+
+  function addRow(){
+    const row = document.createElement('div');
+    row.className = 'file-row';
+    row.style.cssText = 'display:flex;gap:10px;align-items:center;';
+    row.innerHTML = `
+      <input type="file" name="media_files" multiple
+             accept="image/*,video/mp4,video/webm,video/ogg">
+      <span class="file-row__names" style="color:#6c757d;flex:1 1 auto;min-height:1em;"></span>
+      <button type="button" class="secondary file-row__remove" aria-label="Удалить инпут">Удалить</button>
+    `;
+    container.appendChild(row);
+    bindRow(row);
+  }
+
+  // Привязка уже существующей первой строки
+  container.querySelectorAll('.file-row').forEach(bindRow);
+
+  addBtn.addEventListener('click', addRow);
+
+  clearBtn.addEventListener('click', () => {
+    // Удалим все строки, кроме первой; первую обнулим
+    const rows = container.querySelectorAll('.file-row');
+    rows.forEach((row, idx) => {
+      if (idx === 0){
+        const input = row.querySelector('input[type="file"]');
+        if (input){ input.value = ''; }
+        updateNames(row);
+      } else {
+        row.remove();
+      }
+    });
+  });
+
+  form.addEventListener('submit', () => { statusEl.textContent = 'Отправка…'; });
+})();
+</script>
+{% endblock %}

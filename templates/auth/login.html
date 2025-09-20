@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="card" style="max-width:480px;margin:0 auto; background-color:rgba(0,0,0,0.7)">
+  <h2>Вход</h2>
+
+  <form id="login-form">
+    {% csrf_token %}
+    <div class="row">
+      <label for="log_email">E-mail</label>
+      <input id="log_email" name="email" type="email" required placeholder="you@example.com">
+    </div>
+    <div class="row">
+      <label for="log_password">Пароль</label>
+      <input id="log_password" name="password" type="password" required>
+    </div>
+    <div class="row" style="margin-top:16px; gap:10px;">
+      <button type="submit" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Войти</button>
+      <a href="/auth/register/" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:10px 16px;border-radius:10px;font-weight:500;text-decoration:none;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Регистрация</a>
+      <a href="/auth/forgot/" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:10px 16px;border-radius:10px;font-weight:500;text-decoration:none;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Забыли пароль?</a>
+    </div>
+    <p id="login_status" style="margin-top:10px;color:#6c757d"></p>
+  </form>
+</div>
+
+<script>
+(function(){
+  function getCookie(name){
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const csrftoken = getCookie('csrftoken');
+  const form = document.getElementById('login-form');
+  const statusEl = document.getElementById('login_status');
+
+  function getNext(){
+    const u = new URL(location.href);
+    return u.searchParams.get('next') || '/';
+    // LOGIN_REDIRECT_URL у тебя '/' — оставим по умолчанию
+  }
+
+  form.addEventListener('submit', async function(e){
+    e.preventDefault();
+    statusEl.textContent = 'Отправка…';
+    try{
+      const res = await fetch('/users/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrftoken},
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          email: document.getElementById('log_email').value.trim(),
+          password: document.getElementById('log_password').value
+        })
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok){
+        const msg = data.detail || (Array.isArray(data)?data.join(' '):JSON.stringify(data)) || 'Ошибка входа';
+        statusEl.style.color = '#dc3545';
+        statusEl.textContent = msg;
+        return;
+      }
+      statusEl.style.color = '#198754';
+      statusEl.textContent = 'Готово! Входим…';
+      setTimeout(()=> location.href = getNext(), 400);
+    }catch(err){
+      statusEl.style.color = '#dc3545';
+      statusEl.textContent = 'Сеть недоступна';
+    }
+  });
+})();
+</script>
+{% endblock %}

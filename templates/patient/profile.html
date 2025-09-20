@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Мои записи{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Мои записи</h2>
+
+  <h3>Активные</h3>
+  <div id="active-list">Загрузка...</div>
+
+  <h3 style="margin-top:20px;">История</h3>
+  <div id="inactive-list">Загрузка...</div>
+</div>
+
+<script>
+(function(){
+  function getCookie(name) {
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  const activeList = document.getElementById('active-list');
+  const inactiveList = document.getElementById('inactive-list');
+
+  async function loadAppointments() {
+    activeList.textContent = "Загрузка...";
+    inactiveList.textContent = "Загрузка...";
+
+    const res = await fetch("/api/schedule/patient/appointments/");
+    const data = await res.json();
+    if (!res.ok) {
+      activeList.textContent = data.detail || "Ошибка";
+      inactiveList.textContent = data.detail || "Ошибка";
+      return;
+    }
+
+    // активные
+    const activeItems = data.active_appointments || [];
+    if (!activeItems.length) {
+      activeList.textContent = "Нет активных записей";
+    } else {
+      activeList.innerHTML = activeItems.map(it => `
+        <div class="appointment-card">
+          <h4>${new Date(it.start_iso).toLocaleString()}</h4>
+          <div class="meta">
+            <span class="status ${it.status.toLowerCase()}">${it.status}</span>
+          </div>
+          <div class="meta"><strong>${it.doctor_email}</strong></div>
+          ${it.description ? `<div class="meta">📝 ${it.description}</div>` : ''}
+          <div class="actions">
+            <button data-id="${it.id}" data-action="cancel" style="
+              display:inline-flex;align-items:center;justify-content:center;
+              padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+              background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
+              transition:background-color .25s,box-shadow .25s,transform .2s;
+              box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+            " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
+               onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Отменить</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // история
+    const inactiveItems = data.inactive_appointments || [];
+    if (!inactiveItems.length) {
+      inactiveList.textContent = "Истории нет";
+    } else {
+      inactiveList.innerHTML = inactiveItems.map(it => `
+        <div class="appointment-card archived">
+          <h4>${new Date(it.start_iso).toLocaleString()}</h4>
+          <div class="meta">
+            <span class="status ${it.status.toLowerCase()}">${it.status}</span>
+            <small>Архивировано: ${new Date(it.archived_at).toLocaleString()}</small>
+          </div>
+          <div class="meta"><strong>${it.doctor_email}</strong></div>
+          ${it.description ? `<div class="meta">📝 ${it.description}</div>` : ''}
+          <div class="actions">
+            <button data-stub-id="${it.id}" data-action="hide" style="
+              display:inline-flex;align-items:center;justify-content:center;
+              padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+              background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
+              transition:background-color .25s,box-shadow .25s,transform .2s;
+              box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+            " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
+               onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Удалить из истории</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // обработчики отмены
+    activeList.querySelectorAll("button[data-action='cancel']").forEach(btn=>{
+      btn.addEventListener("click", async ()=>{
+        const id = btn.getAttribute("data-id");
+        if (!confirm("Отменить эту запись?")) return;
+        const res2 = await fetch(`/api/schedule/patient/appointments/?id=${id}`, {
+          method: "PATCH",
+          headers: {"Content-Type":"application/json","X-CSRFToken": csrftoken},
+          body: JSON.stringify({action: "cancel"})
+        });
+        const d2 = await res2.json();
+        if (!res2.ok) { alert(d2.detail || "Ошибка"); return; }
+        await loadAppointments();
+      });
+    });
+
+    // обработчики удаления из истории
+    inactiveList.querySelectorAll("button[data-action='hide']").forEach(btn=>{
+      btn.addEventListener("click", async ()=>{
+        const sid = btn.getAttribute("data-stub-id");
+        if (!confirm("Удалить запись из истории?")) return;
+        const res2 = await fetch(`/api/schedule/patient/appointments/?stub_id=${sid}`, {
+          method: "DELETE",
+          headers: {"X-CSRFToken": csrftoken}
+        });
+        const d2 = await res2.json();
+        if (!res2.ok) { alert(d2.detail || "Ошибка"); return; }
+        await loadAppointments();
+      });
+    });
+  }
+
+  loadAppointments();
+})();
+</script>
+
+<div style="margin-top:32px;padding-top:24px;border-top:1px solid rgba(255,255,255,.1);text-align:center;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+  <a href="{% url 'change-password' %}" style="
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
+    background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+    transition:background-color .25s,box-shadow .25s,transform .2s;
+    box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+  " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+     onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
+    </svg>
+    Сменить пароль
+  </a>
+  <a href="{% url 'logout' %}" style="
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
+    background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
+    transition:background-color .25s,box-shadow .25s,transform .2s;
+    box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+  " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
+     onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+    </svg>
+    Выйти
+  </a>
+</div>
+{% endblock %}

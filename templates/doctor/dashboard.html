@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Кабинет врача{% endblock %}
+{% block content %}
+<div class="card" style="background-color:rgba(0,0,0,0.7);">
+  <h2>Кабинет врача</h2>
+
+  <h3>Рабочий день</h3>
+  <div class="row">
+    <label>Дата</label>
+    <input type="date" id="d-date">
+    <button id="d-load" style="
+      display:inline-flex;align-items:center;justify-content:center;
+      padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+      background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+      transition:background-color .25s,box-shadow .25s,transform .2s;
+      box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+    " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+       onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Загрузить</button>
+  </div>
+  <div class="row">
+    <label>Начало</label><input type="time" id="d-start">
+    <label>Конец</label><input type="time" id="d-end">
+    <label><input type="checkbox" id="d-closed"> Выходной</label>
+    <button id="d-save" style="
+      display:inline-flex;align-items:center;justify-content:center;
+      padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+      background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+      transition:background-color .25s,box-shadow .25s,transform .2s;
+      box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+    " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+       onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Сохранить</button>
+  </div>
+  <p id="d-status"></p>
+
+  <hr>
+  <h3>Заявки на дату</h3>
+  <div class="row">
+    <label>Дата</label><input type="date" id="a-date">
+    <button id="a-load" style="
+      display:inline-flex;align-items:center;justify-content:center;
+      padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+      background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+      transition:background-color .25s,box-shadow .25s,transform .2s;
+      box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+    " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+       onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Показать заявки</button>
+  </div>
+  <div id="a-list"></div>
+</div>
+
+<script>
+(function(){
+  // helper
+  function getCookie(name) {
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  // DAY controls
+  const dDate = document.getElementById('d-date');
+  const dStart = document.getElementById('d-start');
+  const dEnd = document.getElementById('d-end');
+  const dClosed = document.getElementById('d-closed');
+  const dLoad = document.getElementById('d-load');
+  const dSave = document.getElementById('d-save');
+  const dStatus = document.getElementById('d-status');
+
+  dLoad.addEventListener('click', async () => {
+    if (!dDate.value) return;
+    dStatus.textContent = 'Загрузка...';
+    const res = await fetch(`/api/schedule/doctor/day/?date=${dDate.value}`);
+    const data = await res.json();
+    if (!res.ok) { dStatus.textContent = data.detail || 'Ошибка'; return; }
+    dStatus.textContent = '';
+    dClosed.checked = !!data.is_closed;
+    dStart.value = data.start_time ? data.start_time.slice(0,5) : '';
+    dEnd.value = data.end_time ? data.end_time.slice(0,5) : '';
+  });
+
+  dSave.addEventListener('click', async () => {
+    if (!dDate.value) { dStatus.textContent = 'Выберите дату'; return; }
+    const payload = {
+      date: dDate.value,
+      is_closed: dClosed.checked
+    };
+    if (!dClosed.checked) {
+      payload.start_time = dStart.value;
+      payload.end_time = dEnd.value;
+    }
+    dStatus.textContent = 'Сохранение...';
+    const res = await fetch('/api/schedule/doctor/day/', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json','X-CSRFToken': csrftoken},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    dStatus.textContent = res.ok ? 'Сохранено' : (data.detail || 'Ошибка');
+  });
+
+  // APPOINTMENTS
+  const aDate = document.getElementById('a-date');
+  const aLoad = document.getElementById('a-load');
+  const aList = document.getElementById('a-list');
+
+  async function loadAppointments() {
+    if (!aDate.value) return;
+    aList.innerHTML = 'Загрузка...';
+    const res = await fetch(`/api/schedule/doctor/appointments/?date=${aDate.value}`);
+    const data = await res.json();
+    if (!res.ok) { aList.textContent = data.detail || 'Ошибка'; return; }
+    const items = data.appointments || [];
+    if (!items.length) { aList.textContent = 'Заявок нет'; return; }
+    aList.innerHTML = items.map(it => `
+      <div class="appointment-card">
+        <h4>${new Date(it.start_iso).toLocaleString()}</h4>
+        <div class="meta">
+          <span class="status ${it.status.toLowerCase()}">${it.status}</span>
+        </div>
+        <div class="meta"><strong>${it.patient_name}</strong></div>
+        <div class="meta">📞 ${it.patient_phone} | ✉️ ${it.patient_email}</div>
+        ${it.description ? `<div class="meta">📝 ${it.description}</div>` : ''}
+        <div class="actions">
+          <button data-id="${it.id}" data-action="confirm" style="
+            display:inline-flex;align-items:center;justify-content:center;
+            padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+            background:rgba(40,167,69,.22);color:#fff;border:1px solid rgba(40,167,69,.35);
+            transition:background-color .25s,box-shadow .25s,transform .2s;
+            box-shadow:0 0 0 1px rgba(40,167,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+          " onmouseover="this.style.background='rgba(40,167,69,.30)';this.style.transform='translateY(-1px)'"
+             onmouseout="this.style.background='rgba(40,167,69,.22)';this.style.transform='translateY(0)'">Подтвердить</button>
+          <button data-id="${it.id}" data-action="cancel" style="
+            display:inline-flex;align-items:center;justify-content:center;
+            padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+            background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
+            transition:background-color .25s,box-shadow .25s,transform .2s;
+            box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+          " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
+             onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Отменить</button>
+          <button data-id="${it.id}" data-action="complete" style="
+            display:inline-flex;align-items:center;justify-content:center;
+            padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+            background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+            transition:background-color .25s,box-shadow .25s,transform .2s;
+            box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+          " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+             onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Выполнено</button>
+        </div>
+      </div>
+    `).join('');
+    aList.querySelectorAll('button').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const id = btn.getAttribute('data-id');
+        const action = btn.getAttribute('data-action');
+
+        // Подтверждения для критических действий
+        if (action === 'complete') {
+          if (!confirm('Точно отметить запись как выполненную?')) return;
+        }
+        if (action === 'cancel') {
+          if (!confirm('Отменить запись?')) return;
+        }
+
+        const res2 = await fetch(`/api/schedule/doctor/appointments/?id=${id}`, {
+          method:'PATCH',
+          headers:{'Content-Type':'application/json','X-CSRFToken': csrftoken},
+          body: JSON.stringify({action})
+        });
+        const d2 = await res2.json();
+        if (!res2.ok) { alert(d2.detail || 'Ошибка'); return; }
+        await loadAppointments();
+      });
+    });
+  }
+
+  aLoad.addEventListener('click', loadAppointments);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Регистрация{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:0 auto; background-color:rgba(0,0,0,0.7)">
+  <h2>Регистрация</h2>
+
+  <form id="register-form">
+    {% csrf_token %}
+    <div class="row">
+      <label for="reg_email">E-mail</label>
+      <input id="reg_email" name="email" type="email" required placeholder="you@example.com">
+    </div>
+    <div class="row">
+      <label for="reg_password">Пароль</label>
+      <input id="reg_password" name="password" type="password" required minlength="8" placeholder="Минимум 8 символов">
+    </div>
+    <div class="row" style="margin-top:16px;gap:10px;">
+      <button type="submit" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Зарегистрироваться</button>
+      <a href="/auth/login/" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:10px 16px;border-radius:10px;font-weight:500;text-decoration:none;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Уже есть аккаунт</a>
+    </div>
+    <p id="reg_status" style="margin-top:10px;color:#6c757d"></p>
+  </form>
+
+  <hr style="margin:20px 0;display:none" id="verify-sep">
+
+  <!-- Блок подтверждения почты -->
+  <div id="verify-box" style="display:none;">
+    <h3 style="margin-top:0">Подтверждение e-mail</h3>
+    <p style="margin:0 0 10px;">Мы отправили 6-значный код на <strong id="verify-email-label"></strong>. Введите код ниже.</p>
+    <form id="verify-form">
+      {% csrf_token %}
+      <div class="row">
+        <label for="ver_code">Код из письма</label>
+        <input id="ver_code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+      </div>
+      <div class="row" style="margin-top:12px; gap:10px;">
+        <button type="submit" style="
+          display:inline-flex;align-items:center;justify-content:center;
+          padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+          background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+          transition:background-color .25s,box-shadow .25s,transform .2s;
+          box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+        " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+           onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Подтвердить</button>
+        <button type="button" id="resend-code" style="
+          display:inline-flex;align-items:center;justify-content:center;
+          padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+          background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+          transition:background-color .25s,box-shadow .25s,transform .2s;
+          box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+        " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+           onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Отправить код заново</button>
+        <a href="/auth/login/" style="
+          display:inline-flex;align-items:center;justify-content:center;
+          padding:10px 16px;border-radius:10px;font-weight:500;text-decoration:none;
+          background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+          transition:background-color .25s,box-shadow .25s,transform .2s;
+          box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+        " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+           onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Войти</a>
+      </div>
+      <p id="ver_status" style="margin-top:10px;color:#6c757d"></p>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  // --- helpers ---
+  function getCookie(name){
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  const regForm = document.getElementById('register-form');
+  const regStatus = document.getElementById('reg_status');
+  const emailEl = document.getElementById('reg_email');
+  const passEl = document.getElementById('reg_password');
+
+  const verifyBox = document.getElementById('verify-box');
+  const verifySep = document.getElementById('verify-sep');
+  const verifyForm = document.getElementById('verify-form');
+  const verifyStatus = document.getElementById('ver_status');
+  const verifyEmailLabel = document.getElementById('verify-email-label');
+  const verCodeEl = document.getElementById('ver_code');
+  const resendBtn = document.getElementById('resend-code');
+
+  let registeredEmail = null;
+
+  regForm.addEventListener('submit', async function(e){
+    e.preventDefault();
+    regStatus.textContent = 'Отправка…';
+    const payload = {
+      email: emailEl.value.trim(),
+      password: passEl.value
+    };
+    try{
+      const res = await fetch('/users/register', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrftoken},
+        credentials: 'same-origin',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok){
+        const msg = (data.email && data.email.join ? data.email.join(' ') : data.email)
+                || (data.password && data.password.join ? data.password.join(' ') : data.password)
+                || data.detail || JSON.stringify(data);
+        regStatus.style.color = '#dc3545';
+        regStatus.textContent = msg || 'Ошибка регистрации';
+        return;
+      }
+      // success
+      registeredEmail = payload.email.toLowerCase();
+      regStatus.style.color = '#198754';
+      regStatus.textContent = data.detail || 'Пользователь создан. Код отправлен на e-mail.';
+      verifyEmailLabel.textContent = registeredEmail;
+      verifySep.style.display = 'block';
+      verifyBox.style.display = 'block';
+      verCodeEl.focus();
+    }catch(err){
+      regStatus.style.color = '#dc3545';
+      regStatus.textContent = 'Сеть недоступна';
+    }
+  });
+
+  verifyForm.addEventListener('submit', async function(e){
+    e.preventDefault();
+    if(!registeredEmail){
+      verifyStatus.style.color = '#dc3545';
+      verifyStatus.textContent = 'Сначала зарегистрируйтесь.';
+      return;
+    }
+    verifyStatus.textContent = 'Проверяем…';
+    try{
+      const res = await fetch('/users/verify-email', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrftoken},
+        credentials: 'same-origin',
+        body: JSON.stringify({email: registeredEmail, code: verCodeEl.value.trim()})
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok){
+        const msg = (data.code && (Array.isArray(data.code)?data.code.join(' '):data.code)) || data.detail || JSON.stringify(data);
+        verifyStatus.style.color = '#dc3545';
+        verifyStatus.textContent = msg || 'Неверный код';
+        return;
+      }
+      verifyStatus.style.color = '#198754';
+      verifyStatus.textContent = 'E-mail подтверждён! Перенаправляем на вход…';
+      setTimeout(()=> location.href = '/auth/login/', 800);
+    }catch(err){
+      verifyStatus.style.color = '#dc3545';
+      verifyStatus.textContent = 'Сеть недоступна';
+    }
+  });
+
+  resendBtn.addEventListener('click', async function(){
+    if(!registeredEmail){
+      verifyStatus.style.color = '#dc3545';
+      verifyStatus.textContent = 'Сначала зарегистрируйтесь.';
+      return;
+    }
+    verifyStatus.textContent = 'Отправляем повторно…';
+    try{
+      const res = await fetch('/users/resend-code', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrftoken},
+        credentials: 'same-origin',
+        body: JSON.stringify({email: registeredEmail})
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok){
+        verifyStatus.style.color = '#dc3545';
+        verifyStatus.textContent = data.detail || JSON.stringify(data) || 'Ошибка';
+        return;
+      }
+      verifyStatus.style.color = '#198754';
+      verifyStatus.textContent = data.detail || 'Код отправлен повторно.';
+    }catch(err){
+      verifyStatus.style.color = '#dc3545';
+      verifyStatus.textContent = 'Сеть недоступна';
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load content_tags %}
+{% block title %}Главная{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>🏥 KinesioDoctor</h2>
+  <p>Добро пожаловать{% if request.user.is_authenticated %}, {{ request.user.email }}{% endif %}!</p>
+
+  {% if request.user.is_authenticated %}
+    {% if request.user.role == "DOCTOR" %}
+      <div class="flash info">
+        <h3>👨‍⚕️ Кабинет врача</h3>
+        <p>Управляйте своим расписанием и заявками пациентов.</p>
+        <div style="margin-top: 16px;">
+          <a href="{% url 'doctor-dashboard' %}" class="button primary" style="text-decoration: none; display: inline-block; margin-right: 12px;">📅 Расписание</a>
+          <a href="{% url 'doctor-appointments' %}" class="button secondary" style="text-decoration: none; display: inline-block;">📋 Заявки</a>
+        </div>
+      </div>
+    {% else %}
+      <div class="flash info">
+        <h3>👤 Личный кабинет пациента</h3>
+        <p>Записывайтесь на приём к врачу-кинезиологу и отслеживайте статус записей.</p>
+        <div style="margin-top: 16px;">
+          <a href="{% url 'book' %}" class="button primary" style="text-decoration: none; display: inline-block; margin-right: 12px;">📅 Записаться на приём</a>
+          <a href="{% url 'patient-profile' %}" class="button secondary" style="text-decoration: none; display: inline-block;">📋 Мои записи</a>
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="flash info">
+      <h3>🩺 Запись к врачу-кинезиологу</h3>
+      <p>Профессиональная помощь в лечении опорно-двигательного аппарата.</p>
+      <div style="margin-top: 16px;">
+        <a href="{% url 'book' %}" class="button primary" style="text-decoration: none; display: inline-block; margin-right: 12px;">📅 Записаться на приём</a>
+        <a href="{% url 'login' %}" class="button secondary" style="text-decoration: none; display: inline-block;">🔐 Войти</a>
+      </div>
+    </div>
+  {% endif %}
+
+  <hr>
+
+  <h3>📞 Контакты</h3>
+  <div class="row">
+    <label>Телефон:</label>
+    <span>+7 (777) 000-00-00</span>
+  </div>
+  <div class="row">
+    <label>Email:</label>
+    <span>info@kinesiodoctor.com</span>
+  </div>
+  <div class="row">
+    <label>Адрес:</label>
+    <span>г. Алматы, ул. Примерная, 123</span>
+  </div>
+
+  <h3>🕐 Режим работы</h3>
+  <div class="row">
+    <label>Пн-Пт:</label>
+    <span>09:00 - 17:00</span>
+  </div>
+  <div class="row">
+    <label>Сб-Вс:</label>
+    <span>По записи</span>
+  </div>
+</div>
+
+{# 👉 Здесь подключаем список постов #}
+{% doctor_posts %}
+{% endblock %}

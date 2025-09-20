@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% block title %}Заявки врача{% endblock %}
+{% block content %}
+<style></style>
+<div class="card"  style="background-color:rgba(0,0,0,0.7);">
+  <h2>Все заявки</h2>
+
+  <div class="row" style="gap:12px; align-items:center;">
+    <input id="q" type="search" placeholder="Поиск по имени, телефону, e-mail, описанию" style="flex:1;max-width:none;">
+    <select id="statusFilter">
+      <option value="">Все статусы</option>
+      <option value="PENDING">PENDING</option>
+      <option value="CONFIRMED">CONFIRMED</option>
+      <option value="DONE">DONE</option>
+      <option value="CANCELLED_BY_PATIENT">CANCELLED_BY_PATIENT</option>
+      <option value="CANCELLED_BY_DOCTOR">CANCELLED_BY_DOCTOR</option>
+      <option value="DECLINED">DECLINED</option>
+    </select>
+    <select id="sortBy">
+      <option value="start_asc">Дата/время ↑</option>
+      <option value="start_desc">Дата/время ↓</option>
+      <option value="status_asc">Статус ↑</option>
+      <option value="status_desc">Статус ↓</option>
+    </select>
+    <button id="reload" style="
+      display:inline-flex;align-items:center;justify-content:center;
+      padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+      background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+      transition:background-color .25s,box-shadow .25s,transform .2s;
+      box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+    " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+       onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Обновить</button>
+  </div>
+
+  <div style="margin-top:16px;">
+    <h3>Активные</h3>
+    <div id="active-list">Загрузка…</div>
+  </div>
+
+  <div style="margin-top:20px;">
+    <h3>История</h3>
+    <div id="inactive-list">Загрузка…</div>
+  </div>
+
+  <div style="margin-top:32px;padding-top:24px;border-top:1px solid rgba(255,255,255,.1);text-align:center;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+    <a href="{% url 'change-password' %}" style="
+      display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
+      background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+      transition:background-color .25s,box-shadow .25s,transform .2s;
+      box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+    " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+       onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
+      </svg>
+      Сменить пароль
+    </a>
+    <a href="{% url 'logout' %}" style="
+      display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
+      background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
+      transition:background-color .25s,box-shadow .25s,transform .2s;
+      box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+    " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
+       onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+      </svg>
+      Выйти
+    </a>
+  </div>
+</div>
+
+<script>
+(function(){
+  function getCookie(name) {
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  const q = document.getElementById('q');
+  const statusFilter = document.getElementById('statusFilter');
+  const sortBy = document.getElementById('sortBy');
+  const reloadBtn = document.getElementById('reload');
+  const activeList = document.getElementById('active-list');
+  const inactiveList = document.getElementById('inactive-list');
+
+  let cache = { active: [], inactive: [] };
+  // локальный флажок «приём начат» по id (UI-гейт)
+  const running = new Map();
+
+  function renderList(container, items, archived) {
+    if (!items.length) {
+      container.textContent = archived ? 'История пуста' : 'Активных заявок нет';
+      return;
+    }
+    container.innerHTML = items.map(it => {
+      const when = new Date(it.start_iso).toLocaleString();
+      const status = (it.status_code || it.status || '').toUpperCase();
+      const desc = it.description ? `<div class="meta">📝 ${it.description}</div>` : '';
+      const delayed = it.expected_delay_min ? `<div class="meta">⏱ Задержка: ${it.expected_delay_min} мин</div>` : '';
+      const extra = archived
+        ? `<small>Архивировано: ${new Date(it.archived_at).toLocaleString()}</small>`
+        : '';
+      const started = running.get(it.id) === true;
+
+      const actions = archived
+        ? `<div class="actions"><button data-stub-id="${it.id}" data-action="hide" style="
+          display:inline-flex;align-items:center;justify-content:center;
+          padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+          background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
+          transition:background-color .25s,box-shadow .25s,transform .2s;
+          box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+        " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
+           onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Удалить из истории</button></div>`
+        : `<div class="actions">
+             <button data-id="${it.id}" data-action="confirm" style="
+               display:inline-flex;align-items:center;justify-content:center;
+               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+               background:rgba(40,167,69,.22);color:#fff;border:1px solid rgba(40,167,69,.35);
+               transition:background-color .25s,box-shadow .25s,transform .2s;
+               box-shadow:0 0 0 1px rgba(40,167,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+             " onmouseover="this.style.background='rgba(40,167,69,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(40,167,69,.22)';this.style.transform='translateY(0)'">Подтвердить</button>
+             <button data-id="${it.id}" data-action="cancel" style="
+               display:inline-flex;align-items:center;justify-content:center;
+               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+               background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
+               transition:background-color .25s,box-shadow .25s,transform .2s;
+               box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+             " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Отменить</button>
+             <button data-id="${it.id}" data-action="complete" style="
+               display:inline-flex;align-items:center;justify-content:center;
+               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+               transition:background-color .25s,box-shadow .25s,transform .2s;
+               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Выполнено</button>
+             <button data-id="${it.id}" data-action="start" style="
+               display:inline-flex;align-items:center;justify-content:center;
+               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+               transition:background-color .25s,box-shadow .25s,transform .2s;
+               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Начать приём</button>
+             <button data-id="${it.id}" data-action="extend_15" ${started ? '' : 'disabled'} style="
+               display:inline-flex;align-items:center;justify-content:center;
+               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+               transition:background-color .25s,box-shadow .25s,transform .2s;
+               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">+15 мин</button>
+             <button data-id="${it.id}" data-action="extend_30" ${started ? '' : 'disabled'} style="
+               display:inline-flex;align-items:center;justify-content:center;
+               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+               transition:background-color .25s,box-shadow .25s,transform .2s;
+               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">+30 мин</button>
+             <button data-id="${it.id}" data-action="extend_45" ${started ? '' : 'disabled'} style="
+               display:inline-flex;align-items:center;justify-content:center;
+               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+               transition:background-color .25s,box-shadow .25s,transform .2s;
+               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">+45 мин</button>
+             <button data-id="${it.id}" data-action="no_show" style="
+               display:inline-flex;align-items:center;justify-content:center;
+               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
+               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+               transition:background-color .25s,box-shadow .25s,transform .2s;
+               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Не явился</button>
+           </div>`;
+      return `
+        <div class="appointment-card">
+          <h4>${when}</h4>
+          <div class="meta">
+            <span class="status ${status.toLowerCase()}">${status}</span>
+            ${extra}
+          </div>
+          <div class="meta"><strong>${it.patient_name || ''}</strong></div>
+          <div class="meta">📞 ${it.patient_phone || ''} | ✉️ ${it.patient_email || ''}</div>
+          ${delayed}
+          ${desc}
+          ${actions}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function sortItems(items) {
+    const v = sortBy.value;
+    const copy = items.slice();
+    if (v === 'start_asc' || v === 'start_desc') {
+      copy.sort((a,b)=> new Date(a.start_iso) - new Date(b.start_iso));
+      if (v === 'start_desc') copy.reverse();
+    } else if (v === 'status_asc' || v === 'status_desc') {
+      copy.sort((a,b)=> String(a.status_code||a.status).localeCompare(String(b.status_code||b.status)));
+      if (v === 'status_desc') copy.reverse();
+    }
+    return copy;
+  }
+
+  function applyFilters() {
+    const term = (q.value || '').trim().toLowerCase();
+    const st = statusFilter.value;
+
+    const filterFn = (it) => {
+      const status = (it.status_code || it.status || '').toUpperCase();
+      if (st && status !== st) return false;
+      if (!term) return true;
+      const hay = [
+        it.patient_name || '',
+        it.patient_phone || '',
+        it.patient_email || '',
+        it.description || '',
+        status
+      ].join(' ').toLowerCase();
+      return hay.includes(term);
+    };
+
+    const a = sortItems(cache.active.filter(filterFn));
+    const i = sortItems(cache.inactive.filter(filterFn));
+
+    renderList(activeList, a, false);
+    renderList(inactiveList, i, true);
+    bindButtons();
+  }
+
+  async function loadAll() {
+    activeList.textContent = 'Загрузка…';
+    inactiveList.textContent = 'Загрузка…';
+    const res = await fetch('/api/schedule/doctor/appointments/');
+    const data = await res.json();
+    if (!res.ok) {
+      activeList.textContent = data.detail || 'Ошибка';
+      inactiveList.textContent = data.detail || 'Ошибка';
+      return;
+    }
+    cache.active = data.active_appointments || [];
+    cache.inactive = data.inactive_appointments || [];
+    applyFilters();
+  }
+
+  function bindButtons() {
+    // активные
+    activeList.querySelectorAll('button').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const id = btn.getAttribute('data-id');
+        const action = btn.getAttribute('data-action');
+        if (!action) return;
+
+        if (action === 'start') {
+          running.set(id, true);
+          // отправим на сервер для логов/симметрии
+          const r = await fetch(`/api/schedule/doctor/appointments/?id=${id}`, {
+            method:'PATCH',
+            headers:{'Content-Type':'application/json','X-CSRFToken': csrftoken},
+            body: JSON.stringify({action})
+          });
+          if (!r.ok) {
+            const d = await r.json();
+            alert(d.detail || 'Ошибка');
+            running.delete(id);
+          }
+          applyFilters();
+          return;
+        }
+
+        if (action === 'complete' && !confirm('Точно отметить запись как выполненную?')) return;
+        if (action === 'cancel'   && !confirm('Отменить запись?')) return;
+        if (action.startsWith('extend_') && running.get(id) !== true) {
+          alert('Сначала нажмите «Начать приём».');
+          return;
+        }
+
+        const res2 = await fetch(`/api/schedule/doctor/appointments/?id=${id}`, {
+          method:'PATCH',
+          headers:{'Content-Type':'application/json','X-CSRFToken': csrftoken},
+          body: JSON.stringify({action})
+        });
+        const d2 = await res2.json().catch(()=> ({}));
+        if (!res2.ok) { alert(d2.detail || JSON.stringify(d2) || 'Ошибка'); return; }
+
+        // Перечитываем список (UI всегда в консистентном состоянии)
+        await loadAll();
+      });
+    });
+
+    // архивные
+    inactiveList.querySelectorAll('button').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const stubId = btn.getAttribute('data-stub-id');
+        const action = btn.getAttribute('data-action');
+        if (action !== 'hide' || !stubId) return;
+        if (!confirm('Удалить эту запись из истории?')) return;
+        const res2 = await fetch(`/api/schedule/doctor/appointments/?stub_id=${stubId}`, {
+          method:'DELETE',
+          headers:{'X-CSRFToken': csrftoken}
+        });
+        const d2 = await res2.json().catch(()=> ({}));
+        if (!res2.ok) { alert(d2.detail || JSON.stringify(d2) || 'Ошибка'); return; }
+        await loadAll();
+      });
+    });
+  }
+
+  q.addEventListener('input', applyFilters);
+  statusFilter.addEventListener('change', applyFilters);
+  sortBy.addEventListener('change', applyFilters);
+  reloadBtn.addEventListener('click', loadAll);
+
+  loadAll();
+})();
+</script>
+{% endblock %}

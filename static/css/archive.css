@@ -1,0 +1,58 @@
+/* static/css/archive.css */
+
+/* Стили для архивных записей */
+.appointment-card.archived {
+    opacity: 0.7;
+    border-left: 4px solid #6c757d;
+    background-color: #f8f9fa;
+}
+
+.appointment-card.archived h4 {
+    color: #6c757d;
+}
+
+.appointment-card.archived .meta small {
+    color: #6c757d;
+    font-style: italic;
+}
+
+/* Стили для разделов */
+#active-appointments h3,
+#inactive-appointments h3 {
+    color: #495057;
+    border-bottom: 2px solid #e9ecef;
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+}
+
+#active-appointments h3 {
+    color: #28a745;
+    border-bottom-color: #28a745;
+}
+
+#inactive-appointments h3 {
+    color: #6c757d;
+    border-bottom-color: #6c757d;
+}
+
+/* Стили для кнопок удаления */
+.actions button[data-action="hide"] {
+    background-color: #dc3545;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.actions button[data-action="hide"]:hover {
+    background-color: #c82333;
+}
+
+/* Анимация для скрытия записей */
+.appointment-card.hiding {
+    opacity: 0;
+    transform: translateX(-100%);
+    transition: all 0.3s ease;
+}

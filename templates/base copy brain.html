@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}KinesioDoctor{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/archive.css' %}">
+
+  <style>
+    :root{
+      --bg-0:#0b0f14;
+      --bg-1:#0e1420;
+      --fg-0:#e9ecef;
+      --fg-1:#cfd4da;
+
+      --brand:#0b6ef3;
+      --brand-2:#4dabf7;
+
+      --neon-cyan:#00f7ff;
+      --neon-pink:#ff6ec7;
+      --neon-violet:#d94dff;
+
+      --grid:rgba(255,255,255,.06);
+      --vignette-top:rgba(0,0,0,.28);
+      --vignette-bot:rgba(0,0,0,.32);
+    }
+
+    body{
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;
+      margin:0; background:var(--bg-0); color:var(--fg-0); line-height:1.6;
+    }
+
+    header{
+      background:linear-gradient(135deg,var(--brand),var(--brand-2));
+      color:#fff; padding:20px 24px; box-shadow:0 2px 10px rgba(0,0,0,.15);
+      position:relative; display:flex; align-items:center; justify-content:space-between;
+    }
+    header nav{ display:flex; flex-wrap:wrap; gap:16px; align-items:center }
+    header a{
+      color:#fff; text-decoration:none; padding:8px 12px; border-radius:6px; transition:.2s;
+    }
+    header a:hover{ background:#fff; color:#0b0f14 }
+
+    .container{ max-width:1000px; margin:32px auto; padding:0 20px }
+
+    /* Базовые карточки — как раньше (очень прозрачные) */
+    .card{
+      background:rgba(255,255,255,0.03);
+      border-radius:16px; padding:24px; margin-bottom:20px;
+      border:1px solid rgba(255,255,255,.1);
+      transition:border-color .2s, box-shadow .2s;
+    }
+    .card:hover{
+      border-color:rgba(255,255,255,.25);
+      box-shadow:0 0 16px rgba(255,255,255,.25);
+    }
+    .card h2{
+      margin-top:0; color:#f8f9fa; border-bottom:1px solid rgba(255,255,255,.12); padding-bottom:12px;
+    }
+    .card h3{ color:#dee2e6; margin-top:24px; margin-bottom:16px }
+
+    .row{ display:flex; gap:16px; align-items:center; margin:12px 0; flex-wrap:wrap }
+    label{ min-width:140px; font-weight:500; color:var(--fg-1) }
+    input,select,textarea{
+      padding:12px 16px; border:2px solid rgba(255,255,255,.15); background:rgba(255,255,255,.06);
+      color:#f8f9fa; border-radius:10px; font-size:14px; transition:border-color .2s; width:100%; max-width:300px;
+    }
+    input:focus,select:focus,textarea:focus{
+      outline:none; border-color:var(--brand-2); box-shadow:0 0 0 3px rgba(77,171,247,.2);
+    }
+
+    button{ padding:12px 20px; border:none; border-radius:10px; font-weight:500; cursor:pointer; transition:all .2s; font-size:14px }
+    button[type="submit"],button.primary{ background:linear-gradient(135deg,var(--brand),var(--brand-2)); color:#fff }
+    button[type="submit"]:hover,button.primary:hover{ transform:translateY(-1px); box-shadow:0 4px 12px rgba(11,110,243,.3) }
+    button.secondary{ background:#6c757d; color:#fff }
+    button.secondary:hover{ background:#5a6268; transform:translateY(-1px) }
+    button.danger{ background:#dc3545; color:#fff }
+    button.danger:hover{ background:#c82333; transform:translateY(-1px) }
+    button.success{ background:#28a745; color:#fff }
+    button.success:hover{ background:#218838; transform:translateY(-1px) }
+
+    .flash{ margin:16px 0; padding:16px; border-radius:10px; border-left:4px solid }
+    .flash.success{ background:#d4edda; border-color:#28a745; color:#155724 }
+    .flash.error{ background:#f8d7da; border-color:#dc3545; color:#721c24 }
+    .flash.info{ background:#d1ecf1; border-color:#17a2b8; color:#0c5460 }
+
+    /* Фоновые слои */
+    #bg-base{
+      position:fixed; inset:0; z-index:-3; pointer-events:none;
+      background-image:
+        radial-gradient(1200px 600px at 70% 20%, rgba(0,0,0,.22), transparent 60%),
+        linear-gradient(to bottom, var(--vignette-top), transparent 40%, var(--vignette-bot)),
+        radial-gradient(1200px 900px at 20% 10%, #101b2a 0%, transparent 60%),
+        linear-gradient(180deg, #0c121b, #0b0f14 60%),
+        url("{% static 'img/noise-512.png' %}");
+      background-blend-mode: normal, normal, screen, normal, overlay;
+      background-size: auto, auto, auto, auto, 512px 512px;
+    }
+    #bg-base::after{
+      content:""; position:absolute; inset:0; pointer-events:none;
+      background:
+        repeating-linear-gradient(0deg, transparent 0 23px, var(--grid) 23px 24px),
+        repeating-linear-gradient(90deg, transparent 0 23px, var(--grid) 23px 24px);
+      opacity:.18;
+    }
+    #bg3d{ position:fixed; inset:0; width:100vw; height:100vh; display:block; pointer-events:none; z-index:-2 }
+    #bg3d-overlay{
+      position:fixed; inset:0; pointer-events:none; z-index:-1;
+      background:
+        radial-gradient(1000px 480px at 70% 20%, rgba(0,0,0,.24), transparent 60%),
+        linear-gradient(to bottom, rgba(0,0,0,.26), rgba(0,0,0,0) 40%, rgba(0,0,0,.30));
+    }
+    #bg3d-status{ position:fixed; right:8px; bottom:8px; background:rgba(0,0,0,.6); color:#fff; padding:4px 8px; border-radius:6px; font-size:12px }
+
+    /* Hero */
+    .hero{
+      text-align:center; padding:80px 20px 60px; background:rgba(0,0,0,.2);
+    }
+
+    /* Белый текст с чёрной обводкой только в hero */
+    .card.hero, .card.hero *{
+      color:#fff;
+      -webkit-text-stroke: 1px #000;
+      paint-order: stroke fill;
+      text-shadow:
+        -1px -1px 0 #000,
+         1px -1px 0 #000,
+        -1px  1px 0 #000,
+         1px  1px 0 #000;
+    }
+
+    /* Службы — плотнее фон только в разделе услуг */
+    .services .card, .services .service.card{
+      background: rgba(255,255,255,0.15);
+      border-color: rgba(255,255,255,0.18);
+    }
+    .services .card:hover, .services .service.card:hover{
+      box-shadow:0 0 16px rgba(0,247,255,0.25);
+    }
+
+    /* FAB (плавающее меню контактов) */
+    .fab-menu{
+      position:fixed; right:20px; bottom:16px; z-index:2000;
+      display:flex; flex-direction:column-reverse; align-items:center;
+    }
+    .fab-toggle{
+      width:60px; height:60px; border-radius:50%; border:none; background:#fff;
+      box-shadow:0 6px 16px rgba(0,0,0,.28); cursor:pointer;
+      font-size:28px; font-weight:700; line-height:60px; transition:transform .2s;
+    }
+    .fab-toggle:active{ transform:scale(.96) }
+    .fab-icons{
+      display:flex; flex-direction:column; align-items:center; gap:12px;
+      margin-bottom:12px; opacity:0; pointer-events:none; transform:translateY(20px);
+      transition:opacity .25s ease, transform .25s ease;
+    }
+    /* Показ по ховеру и по открытию */
+    .fab-menu:hover .fab-icons, .fab-menu.open .fab-icons{
+      opacity:1; pointer-events:auto; transform:translateY(0);
+    }
+    .fab{
+      display:flex; align-items:center; justify-content:center;
+      width:52px; height:52px; border-radius:50%; text-decoration:none; font-size:22px; color:#fff;
+      box-shadow:0 6px 16px rgba(0,0,0,.28);
+    }
+    .fab.whatsapp{ background:#25D366 }
+    .fab.viber   { background:#000 }
+    .fab.telegram{ background:#0088cc }
+    .fab.instagram{ background:#fff; color:#000; border:2px solid #000 }
+
+    @media (max-width:768px){
+      .container{ padding:0 16px; margin:16px auto }
+      .card{ padding:16px }
+      .row{ flex-direction:column; align-items:stretch }
+      label{ min-width:auto; margin-bottom:4px }
+      input,select,textarea{ max-width:none }
+      header nav{ flex-direction:column; align-items:flex-start }
+    }
+  </style>
+
+  <!-- three.js как ES-модуль -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Фоновые слои -->
+  <div id="bg-base" aria-hidden="true"></div>
+  <canvas id="bg3d"></canvas>
+  <div id="bg3d-overlay" aria-hidden="true"></div>
+  <div id="bg3d-status" style="display:none">3D: init</div>
+
+  <!-- Навигация -->
+  <header>
+    <nav>
+      <a href="{% url 'home' %}">Главная</a>
+      <a href="{% url 'results' %}">Результаты</a>
+      <a href="{% url 'book' %}">Запись</a>
+
+      {% if request.user.is_authenticated %}
+        <a href="{% url 'change-password' %}">Сменить пароль</a>
+        <a href="{% url 'logout' %}">Выйти</a>
+      {% else %}
+        <a href="{% url 'login' %}">Войти</a>
+        <a href="{% url 'register' %}">Регистрация</a>
+      {% endif %}
+
+      {% if request.user.is_authenticated and request.user.role == "DOCTOR" %}
+        <a href="{% url 'doctor-dashboard' %}">Расписание врача</a>
+        <a href="{% url 'doctor-appointments' %}">Заявки</a>
+        <a href="{% url 'home-edit' %}">Редактировать главную</a>
+      {% elif request.user.is_authenticated and request.user.role == "PATIENT" %}
+        <a href="{% url 'patient-profile' %}">Мои записи</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <!-- Контент -->
+  <div class="container">
+    {% if messages %}
+      {% for m in messages %}
+        <div class="flash {% if m.tags %}{{ m.tags }}{% endif %}">{{ m }}</div>
+      {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </div>
+
+  <!-- FAB контактов -->
+  <div class="fab-menu" id="fabMenu" aria-label="Контакты">
+    <div class="fab-icons" id="fabIcons">
+      <a href="https://wa.me/77770000000" target="_blank" class="fab whatsapp" aria-label="WhatsApp">W</a>
+      <a href="viber://chat?number=77770000000" target="_blank" class="fab viber" aria-label="Viber">V</a>
+      <a href="https://t.me/username" target="_blank" class="fab telegram" aria-label="Telegram">T</a>
+      <a href="https://instagram.com/username" target="_blank" class="fab instagram" aria-label="Instagram">I</a>
+    </div>
+    <button class="fab-toggle" id="fabToggle" aria-expanded="false" aria-controls="fabIcons">＋</button>
+  </div>
+
+  <!-- three.js сцена -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    const canvas = document.getElementById('bg3d');
+    const badge  = document.getElementById('bg3d-status');
+    const setBadge = (t)=>{ if(badge){ badge.style.display='block'; badge.textContent = '3D: ' + t; }};
+
+    const CAMERA_Y = 0.7, CAMERA_Z = 2.5;
+    const MODEL_OFFSET_Y = -0.35, MODEL_OFFSET_Z = 0.0;
+
+    const DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    const RES_SCALE = 0.95;
+
+    setBadge('starting');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true, powerPreference:'high-performance' });
+    renderer.setPixelRatio(DPR);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.6;
+
+    const scene = new THREE.Scene();
+    scene.background = null;
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, CAMERA_Y, CAMERA_Z);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.025).texture;
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x141414, 0.8);
+    const dir  = new THREE.DirectionalLight(0xffffff, 1.0);
+    dir.position.set(3, 5, 2);
+    scene.add(hemi, dir);
+
+    // postprocess
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(1,1), 1.5, 0.5, 0.0);
+    composer.addPass(bloomPass);
+
+    function applySize(){
+      const w = Math.floor(window.innerWidth  * RES_SCALE);
+      const h = Math.floor(window.innerHeight * RES_SCALE);
+      renderer.setSize(w, h, false);
+      composer.setSize(w, h);
+      bloomPass.setSize(w, h);
+    }
+
+    let obj = null;
+    setBadge('loading');
+    const loader = new GLTFLoader();
+    const MODEL_URL = '/media/models/skeleton/model.glb';
+
+    loader.load(MODEL_URL, (gltf) => {
+      const root = gltf.scene || gltf.scenes?.[0];
+      if(!root){ setBadge('no scene'); return; }
+
+      root.traverse((o)=>{
+        if(o.isMesh && o.material){
+          if ('emissive' in o.material) {
+            o.material.emissive.setHex(0xffffff);
+            o.material.emissiveIntensity = 1.0;
+          }
+          if ('envMapIntensity' in o.material) o.material.envMapIntensity = 1.0;
+          if ('metalness' in o.material) o.material.metalness = 0.3;
+          if ('roughness' in o.material) o.material.roughness = 0.4;
+        }
+      });
+
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3(); const center = new THREE.Vector3();
+      box.getSize(size); box.getCenter(center);
+      root.position.sub(center);
+
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const scale  = 2.0 / maxDim;
+      root.scale.setScalar(scale);
+
+      root.position.y += (1.0 + MODEL_OFFSET_Y);
+      root.position.z += MODEL_OFFSET_Z;
+      root.rotation.x = 0.06;
+
+      obj = root;
+      scene.add(root);
+      setBadge('loaded');
+      applySize();
+    }, undefined, (err) => {
+      console.error('GLB load error:', err);
+      setBadge('fallback');
+      const geo = new THREE.BoxGeometry(1,1,1);
+      const mat = new THREE.MeshStandardMaterial({ color:0x66ccff, emissive:0x66ccff, emissiveIntensity:1.0 });
+      obj = new THREE.Mesh(geo, mat);
+      scene.add(obj);
+      applySize();
+    });
+
+    let targetY = 0, currentY = 0;
+    function onScroll(){
+      const doc = document.documentElement;
+      const scrollTop = doc.scrollTop || window.pageYOffset || 0;
+      const maxScroll = (doc.scrollHeight - doc.clientHeight) || 1;
+      const k = Math.max(0, Math.min(1, scrollTop / maxScroll));
+      targetY = k * Math.PI * 6;
+    }
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive:true });
+
+    function onResize(){
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      applySize();
+    }
+    window.addEventListener('resize', onResize);
+
+    const clock = new THREE.Clock();
+    (function loop(){
+      requestAnimationFrame(loop);
+      const dt = clock.getDelta();
+      currentY += (targetY - currentY) * Math.min(1, dt * 8);
+      if (obj){
+        obj.rotation.y = currentY;
+        obj.rotation.x = 0.06 + Math.sin(performance.now() * 0.0005) * 0.04;
+      }
+      composer.render();
+    })();
+  </script>
+
+  <!-- JS для FAB -->
+  <script>
+    const menu   = document.getElementById('fabMenu');
+    const toggle = document.getElementById('fabToggle');
+
+    // Показ/скрытие по клику (для тача)
+    toggle.addEventListener('click', () => {
+      menu.classList.toggle('open');
+      const open = menu.classList.contains('open');
+      toggle.textContent = open ? '×' : '＋';
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    // Закрывать при клике вне FAB
+    document.addEventListener('click', (e) => {
+      if (!menu.contains(e.target)) {
+        menu.classList.remove('open');
+        toggle.textContent = '＋';
+        toggle.setAttribute('aria-expanded','false');
+      }
+    });
+  </script>
+</body>
+</html>

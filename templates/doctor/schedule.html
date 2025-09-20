@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Расписание врача{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Расписание врача (по датам)</h2>
+
+  <div class="row">
+    <label>Дата</label>
+    <input type="date" id="d-date">
+    <button id="d-load">Загрузить</button>
+  </div>
+
+  <div class="row">
+    <label>Начало</label><input type="time" id="d-start">
+    <label>Конец</label><input type="time" id="d-end">
+    <label><input type="checkbox" id="d-closed"> Выходной (слоты скрыть)</label>
+    <button id="d-save">Сохранить</button>
+  </div>
+
+  <p id="d-status"></p>
+  <p style="font-size: 12px; color: #666;">Только даты с заданным окном будут видны пациентам.</p>
+</div>
+
+<script>
+(function(){
+  function getCookie(name) {
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  const dDate = document.getElementById('d-date');
+  const dStart = document.getElementById('d-start');
+  const dEnd = document.getElementById('d-end');
+  const dClosed = document.getElementById('d-closed');
+  const dLoad = document.getElementById('d-load');
+  const dSave = document.getElementById('d-save');
+  const dStatus = document.getElementById('d-status');
+
+  dLoad.addEventListener('click', async () => {
+    if (!dDate.value) return;
+    dStatus.textContent = 'Загрузка...';
+    const res = await fetch(`/api/schedule/doctor/day/?date=${dDate.value}`);
+    const data = await res.json();
+    if (!res.ok) { dStatus.textContent = data.detail || 'Ошибка'; return; }
+    dStatus.textContent = '';
+    dClosed.checked = !!data.is_closed;
+    dStart.value = data.start_time ? data.start_time.slice(0,5) : '';
+    dEnd.value = data.end_time ? data.end_time.slice(0,5) : '';
+  });
+
+  dSave.addEventListener('click', async () => {
+    if (!dDate.value) { dStatus.textContent = 'Выберите дату'; return; }
+    const payload = { date: dDate.value, is_closed: dClosed.checked };
+    if (!dClosed.checked) {
+      payload.start_time = dStart.value;
+      payload.end_time = dEnd.value;
+    }
+    dStatus.textContent = 'Сохранение...';
+    const res = await fetch('/api/schedule/doctor/day/', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json','X-CSRFToken': csrftoken},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    dStatus.textContent = res.ok ? 'Сохранено' : (data.detail || 'Ошибка');
+  });
+})();
+</script>
+{% endblock %}
