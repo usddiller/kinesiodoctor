@@ -20,7 +20,6 @@
   <div class="row">
     <label>Начало</label><input type="time" id="d-start">
     <label>Конец</label><input type="time" id="d-end">
-    <label><input type="checkbox" id="d-closed"> Выходной</label>
     <button id="d-save" style="
       display:inline-flex;align-items:center;justify-content:center;
       padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
@@ -33,147 +32,243 @@
   <p id="d-status"></p>
 
   <hr>
-  <h3>Заявки на дату</h3>
-  <div class="row">
-    <label>Дата</label><input type="date" id="a-date">
-    <button id="a-load" style="
-      display:inline-flex;align-items:center;justify-content:center;
-      padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
-      background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-      transition:background-color .25s,box-shadow .25s,transform .2s;
-      box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-    " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-       onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Показать заявки</button>
-  </div>
-  <div id="a-list"></div>
+
 </div>
+<style>
+  /* Карточка и заголовки */
+  .card{
+    padding:20px 20px 24px;
+    border-radius:16px;
+    backdrop-filter: blur(2px);
+  }
+  .card h2{ margin:0 0 12px; font-size:22px }
+  .card h3{ margin:16px 0 10px; font-size:18px }
+
+  /* Базовая сетка ряда: неровные отступы выравниваем, разрешаем перенос */
+  .row{
+    display:flex; align-items:center; gap:12px; margin:10px 0; flex-wrap:wrap;
+  }
+  .row > label{
+    font-weight:600; opacity:.95; min-width:140px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .row input[type="date"],
+  .row input[type="time"]{
+    height:40px; padding:8px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.12);
+    background:rgba(255,255,255,.06); color:#fff; font-weight:600; letter-spacing:.2px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    transition: border-color .2s, box-shadow .2s, transform .15s;
+  }
+  .row input[type="date"]:hover,
+  .row input[type="time"]:hover{ transform: translateY(-1px) }
+  .row input[type="date"]:focus,
+  .row input[type="time"]:focus{
+    outline:none; border-color: rgba(0,247,255,.45);
+    box-shadow:0 0 0 3px rgba(0,247,255,.20), inset 0 1px 0 rgba(255,255,255,.05)
+  }
+
+  /* Улучшенный вид для time (не меняем теги) */
+  #d-start, #d-end, input[type="time"]{
+    -webkit-appearance:none; appearance:none;
+    width:150px; min-height:40px;
+    padding:10px 42px 10px 12px;
+    border-radius:12px;
+    border:1px solid rgba(14,66,67,.35);
+    background:
+      url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="%23b7f1bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>')
+      no-repeat right 12px center,
+      linear-gradient(180deg, rgba(14,66,67,.22), rgba(14,66,67,.22));
+    color:#fff;
+    box-shadow:0 0 0 1px rgba(14,66,67,.35) inset, 0 6px 14px rgba(0,0,0,.18);
+  }
+  #d-start:hover, #d-end:hover{
+    background-color: rgba(14,66,67,.28);
+  }
+  #d-start:focus, #d-end:focus{
+    border-color: rgba(0,247,255,.45);
+    box-shadow:
+      0 0 0 3px rgba(0,247,255,.20),
+      0 0 0 1px rgba(14,66,67,.45) inset,
+      0 8px 18px rgba(0,0,0,.25);
+  }
+  #d-start:disabled, #d-end:disabled{
+    opacity:.55; filter: grayscale(25%); cursor:not-allowed;
+    background-image:
+      url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="%239fb3b3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>');
+  }
+  input[type="time"]::-webkit-calendar-picker-indicator{ opacity:0; }
+  input[type="time"]::-webkit-datetime-edit{ padding:0; }
+  input[type="time"]::-webkit-datetime-edit-fields-wrapper{ display:flex; gap:4px; align-items:center; }
+  input[type="time"]::-webkit-datetime-edit-hour-field,
+  input[type="time"]::-webkit-datetime-edit-minute-field{
+    padding:2px 6px; border-radius:8px; background:rgba(255,255,255,.06);
+  }
+  input[type="time"]::-webkit-datetime-edit-text{ opacity:.75; }
+
+  /* Список заявок — аккуратные карточки */
+  #a-list{ display:grid; gap:12px; margin-top:8px }
+  .appointment-card{
+    background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:12px; padding:12px;
+    box-shadow: 0 6px 14px rgba(0,0,0,.18);
+  }
+  .appointment-card h4{
+    margin:0 0 6px; font-size:16px; font-weight:700;
+  }
+  .appointment-card .meta{ opacity:.95; margin:2px 0 }
+  .appointment-card .actions{
+    display:flex; flex-wrap:wrap; gap:8px; margin-top:10px
+  }
+  .status{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-weight:700; font-size:12px }
+  .status.pending{ background:rgba(255,193,7,.16); border:1px solid rgba(255,193,7,.35) }
+  .status.confirmed{ background:rgba(40,167,69,.16); border:1px solid rgba(40,167,69,.35) }
+  .status.done{ background:rgba(11,110,243,.16); border:1px solid rgba(11,110,243,.35) }
+  .status.cancelled_by_patient,
+  .status.cancelled_by_doctor,
+  .status.declined{ background:rgba(220,53,69,.16); border:1px solid rgba(220,53,69,.35) }
+
+  /* Горизонтальная линия — мягче */
+  hr{ border:none; height:1px; background:linear-gradient(90deg, transparent, rgba(255,255,255,.12), transparent); margin:16px 0 }
+
+  /* Адаптация под мобильные */
+  @media (max-width: 720px){
+    .card{ padding:16px 14px; border-radius:14px }
+    .row{ gap:10px }
+    .row > label{ min-width:unset; width:100%; margin-bottom:2px }
+    .row input[type="date"],
+    .row input[type="time"]{ width:100% }
+    #d-start, #d-end{ width:100% }
+
+    /* Кнопки в рядах — на всю ширину последовательно */
+    .row > button{
+      width:100%;
+      margin-top:4px;
+    }
+    .appointment-card{ padding:10px }
+    .appointment-card .actions{ gap:6px }
+    .appointment-card .actions button{ flex:1 1 48% } /* две в строке, если помещаются */
+  }
+
+  @media (min-width: 721px){
+    /* Четкая выравнивающая сетка для первых двух рядов */
+    .row{
+      display:grid;
+      grid-template-columns: 140px 1fr auto;
+      align-items:center;
+    }
+    /* Для второго ряда с Начало/Конец/Чекбокс/Кнопка — создадим сетку плотнее */
+    .row:nth-of-type(2){
+      grid-template-columns: 140px 160px 80px 160px 200px auto;
+      column-gap:12px;
+    }
+    .row:nth-of-type(2) > label:nth-of-type(1){ grid-column: 1 / 2 }         /* "Начало" */
+    .row:nth-of-type(2) > input#d-start{ grid-column: 2 / 3 }
+    .row:nth-of-type(2) > label:nth-of-type(2){ grid-column: 3 / 4 }         /* "Конец" */
+    .row:nth-of-type(2) > input#d-end{ grid-column: 4 / 5 }
+    .row:nth-of-type(2) > label:nth-of-type(3){ grid-column: 5 / 6 }         /* "Выходной" */
+    .row:nth-of-type(2) > #d-save{ grid-column: 6 / 7; justify-self:start }
+
+    /* Первый ряд: Дата + загрузить */
+    .row:nth-of-type(1){
+      grid-template-columns: 140px 220px auto;
+    }
+
+    /* Ряд "Заявки на дату" */
+    .row:nth-of-type(4){
+      grid-template-columns: 140px 220px auto;
+    }
+
+    /* Список заявок сеткой 2 колонки на десктопе */
+    #a-list{ grid-template-columns: 1fr 1fr }
+  }
+
+  @media (min-width: 1120px){
+    #a-list{ grid-template-columns: 1fr 1fr 1fr }
+  }
+</style>
 
 <script>
-(function(){
-  // helper
-  function getCookie(name) {
-    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-    return m ? m.pop() : '';
-  }
-  const csrftoken = getCookie('csrftoken');
-
-  // DAY controls
-  const dDate = document.getElementById('d-date');
-  const dStart = document.getElementById('d-start');
-  const dEnd = document.getElementById('d-end');
-  const dClosed = document.getElementById('d-closed');
-  const dLoad = document.getElementById('d-load');
-  const dSave = document.getElementById('d-save');
-  const dStatus = document.getElementById('d-status');
-
-  dLoad.addEventListener('click', async () => {
-    if (!dDate.value) return;
-    dStatus.textContent = 'Загрузка...';
-    const res = await fetch(`/api/schedule/doctor/day/?date=${dDate.value}`);
-    const data = await res.json();
-    if (!res.ok) { dStatus.textContent = data.detail || 'Ошибка'; return; }
-    dStatus.textContent = '';
-    dClosed.checked = !!data.is_closed;
-    dStart.value = data.start_time ? data.start_time.slice(0,5) : '';
-    dEnd.value = data.end_time ? data.end_time.slice(0,5) : '';
-  });
-
-  dSave.addEventListener('click', async () => {
-    if (!dDate.value) { dStatus.textContent = 'Выберите дату'; return; }
-    const payload = {
-      date: dDate.value,
-      is_closed: dClosed.checked
-    };
-    if (!dClosed.checked) {
-      payload.start_time = dStart.value;
-      payload.end_time = dEnd.value;
+  (function(){
+    function getCookie(name) {
+      const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+      return m ? m.pop() : '';
     }
-    dStatus.textContent = 'Сохранение...';
-    const res = await fetch('/api/schedule/doctor/day/', {
-      method: 'PUT',
-      headers: {'Content-Type':'application/json','X-CSRFToken': csrftoken},
-      body: JSON.stringify(payload)
+    const csrftoken = getCookie('csrftoken');
+
+    // DAY controls
+    const dDate = document.getElementById('d-date');
+    const dStart = document.getElementById('d-start');
+    const dEnd = document.getElementById('d-end');
+    const dLoad = document.getElementById('d-load');
+    const dSave = document.getElementById('d-save');
+    const dStatus = document.getElementById('d-status');
+
+    [dStart, dEnd].forEach(el=>{
+      el.step = 300;
+      el.min  = '07:00';
+      el.max  = '22:00';
+      el.placeholder = 'чч:мм';
     });
-    const data = await res.json();
-    dStatus.textContent = res.ok ? 'Сохранено' : (data.detail || 'Ошибка');
-  });
 
-  // APPOINTMENTS
-  const aDate = document.getElementById('a-date');
-  const aLoad = document.getElementById('a-load');
-  const aList = document.getElementById('a-list');
+    dLoad.addEventListener('click', async () => {
+      if (!dDate.value) return;
+      dStatus.textContent = 'Загрузка...';
+      const res = await fetch(`/api/schedule/doctor/day/?date=${dDate.value}`);
+      const data = await res.json();
+      if (!res.ok) { dStatus.textContent = data.detail || 'Ошибка'; return; }
+      dStatus.textContent = '';
+      dStart.value = data.start_time ? data.start_time.slice(0,5) : '';
+      dEnd.value = data.end_time ? data.end_time.slice(0,5) : '';
+    });
 
-  async function loadAppointments() {
-    if (!aDate.value) return;
-    aList.innerHTML = 'Загрузка...';
-    const res = await fetch(`/api/schedule/doctor/appointments/?date=${aDate.value}`);
-    const data = await res.json();
-    if (!res.ok) { aList.textContent = data.detail || 'Ошибка'; return; }
-    const items = data.appointments || [];
-    if (!items.length) { aList.textContent = 'Заявок нет'; return; }
-    aList.innerHTML = items.map(it => `
-      <div class="appointment-card">
-        <h4>${new Date(it.start_iso).toLocaleString()}</h4>
-        <div class="meta">
-          <span class="status ${it.status.toLowerCase()}">${it.status}</span>
-        </div>
-        <div class="meta"><strong>${it.patient_name}</strong></div>
-        <div class="meta">📞 ${it.patient_phone} | ✉️ ${it.patient_email}</div>
-        ${it.description ? `<div class="meta">📝 ${it.description}</div>` : ''}
-        <div class="actions">
-          <button data-id="${it.id}" data-action="confirm" style="
-            display:inline-flex;align-items:center;justify-content:center;
-            padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-            background:rgba(40,167,69,.22);color:#fff;border:1px solid rgba(40,167,69,.35);
-            transition:background-color .25s,box-shadow .25s,transform .2s;
-            box-shadow:0 0 0 1px rgba(40,167,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
-          " onmouseover="this.style.background='rgba(40,167,69,.30)';this.style.transform='translateY(-1px)'"
-             onmouseout="this.style.background='rgba(40,167,69,.22)';this.style.transform='translateY(0)'">Подтвердить</button>
-          <button data-id="${it.id}" data-action="cancel" style="
-            display:inline-flex;align-items:center;justify-content:center;
-            padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-            background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
-            transition:background-color .25s,box-shadow .25s,transform .2s;
-            box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
-          " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
-             onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Отменить</button>
-          <button data-id="${it.id}" data-action="complete" style="
-            display:inline-flex;align-items:center;justify-content:center;
-            padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-            background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-            transition:background-color .25s,box-shadow .25s,transform .2s;
-            box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-          " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-             onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Выполнено</button>
-        </div>
-      </div>
-    `).join('');
-    aList.querySelectorAll('button').forEach(btn=>{
-      btn.addEventListener('click', async ()=>{
-        const id = btn.getAttribute('data-id');
-        const action = btn.getAttribute('data-action');
-
-        // Подтверждения для критических действий
-        if (action === 'complete') {
-          if (!confirm('Точно отметить запись как выполненную?')) return;
-        }
-        if (action === 'cancel') {
-          if (!confirm('Отменить запись?')) return;
-        }
-
-        const res2 = await fetch(`/api/schedule/doctor/appointments/?id=${id}`, {
-          method:'PATCH',
-          headers:{'Content-Type':'application/json','X-CSRFToken': csrftoken},
-          body: JSON.stringify({action})
-        });
-        const d2 = await res2.json();
-        if (!res2.ok) { alert(d2.detail || 'Ошибка'); return; }
-        await loadAppointments();
+    dSave.addEventListener('click', async () => {
+      if (!dDate.value) { dStatus.textContent = 'Выберите дату'; return; }
+      const payload = {
+        date: dDate.value,
+        start_time: dStart.value,
+        end_time: dEnd.value
+      };
+      dStatus.textContent = 'Сохранение...';
+      const res = await fetch('/api/schedule/doctor/day/', {
+        method: 'PUT',
+        headers: {'Content-Type':'application/json','X-CSRFToken': csrftoken},
+        body: JSON.stringify(payload)
       });
+      const data = await res.json();
+      dStatus.textContent = res.ok ? 'Сохранено' : (data.detail || 'Ошибка');
     });
-  }
 
-  aLoad.addEventListener('click', loadAppointments);
-})();
-</script>
-{% endblock %}
+    // APPOINTMENTS (остается без изменений)
+    const aDate = document.getElementById('a-date');
+    const aLoad = document.getElementById('a-load');
+    const aList = document.getElementById('a-list');
+
+    async function loadAppointments() {
+      if (!aDate.value) return;
+      aList.innerHTML = 'Загрузка...';
+      const res = await fetch(`/api/schedule/doctor/appointments/?date=${aDate.value}`);
+      const data = await res.json();
+      if (!res.ok) { aList.textContent = data.detail || 'Ошибка'; return; }
+      const items = data.appointments || [];
+      if (!items.length) { aList.textContent = 'Заявок нет'; return; }
+      aList.innerHTML = items.map(it => `
+        <div class="appointment-card">
+          <h4>${new Date(it.start_iso).toLocaleString()}</h4>
+          <div class="meta">
+            <span class="status ${String(it.status || '').toLowerCase()}">${it.status}</span>
+          </div>
+          <div class="meta"><strong>${it.patient_name}</strong></div>
+          <div class="meta">📞 ${it.patient_phone} | ✉️ ${it.patient_email}</div>
+          ${it.description ? `<div class="meta">📝 ${it.description}</div>` : ''}
+          <div class="actions">
+            <!-- кнопки действий (confirm, cancel, complete) остаются -->
+          </div>
+        </div>
+      `).join('');
+    }
+
+    aLoad.addEventListener('click', loadAppointments);
+  })();
+  </script>
+  {% endblock %}

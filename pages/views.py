@@ -215,16 +215,17 @@ def home_edit_page(request):
     hp = HomePage.objects.first()
     if not hp:
         hp = HomePage.objects.create(title="О кинезиологии", body="")
+
     if request.method == "POST":
         form = HomePageForm(request.POST)
         if form.is_valid():
-            hp.title = form.cleaned_data["title"]
             hp.body = form.cleaned_data["body"]
             hp.save()
             messages.success(request, "Главная страница обновлена.")
             return redirect("home")
     else:
-        form = HomePageForm(initial={"title": hp.title, "body": hp.body})
+        form = HomePageForm(initial={"body": hp.body})
+
     return render(request, "pages/home_edit.html", {"form": form})
 
 

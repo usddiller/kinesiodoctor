@@ -49,5 +49,4 @@ class ChangePasswordForm(forms.Form):
             self.add_error("new_password2", "Пароли не совпадают.")
         return cleaned
 class HomePageForm(forms.Form):
-    title = forms.CharField(label="Заголовок", max_length=200)
     body = forms.CharField(label="Текст", widget=forms.Textarea(attrs={"rows": 12}))

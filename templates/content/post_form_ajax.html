@@ -1,0 +1,449 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Редактировать пост{% else %}Новый пост{% endif %}{% endblock %}
+
+{% block content %}
+<div class="card" style="
+  background: rgba(0,0,0,0.6);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 0 25px rgba(0,0,0,0.3);
+">
+    <h2>{% if object %}Редактировать пост{% else %}Новый пост{% endif %}</h2>
+
+    <form id="post-form" method="post" data-is-new="{% if not object %}true{% else %}false{% endif %}">
+        {% csrf_token %}
+
+        <div class="row">
+            <label>Заголовок</label>
+            {{ form.title }}
+        </div>
+        <div class="row">
+            <label>Текст</label>
+            {{ form.text }}
+        </div>
+        <div class="row">
+            <label>Опубликован</label>
+            {{ form.published }}
+        </div>
+
+        {% if object %}
+        <hr>
+        <h3 style="margin:0 0 8px;">Текущие файлы поста</h3>
+        <div id="existing-media-container">
+            {% if object.media.all %}
+            <div id="existing-media-grid"
+                style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px;">
+                {% for m in object.media.all %}
+                <div class="existing-media-item" data-media-id="{{ m.id }}"
+                    style="position:relative;border:1px solid rgba(255,255,255,0.2);border-radius:10px;overflow:hidden;background:rgba(0,0,0,0.3);">
+                    {% if m.kind == "image" %}
+                    <img src="{{ m.file.url }}" alt="" style="width:100%;height:120px;object-fit:cover;display:block;">
+                    {% else %}
+                    <video src="{{ m.file.url }}" style="width:100%;height:120px;object-fit:cover;display:block;"
+                        muted></video>
+                    {% endif %}
+                    <div style="padding:8px;background:rgba(0,0,0,0.5);">
+                        <p
+                            style="margin:0;font-size:12px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                            {{ m.file.name|slice:":30" }}</p>
+                        <button type="button" class="delete-existing-btn" data-media-id="{{ m.id }}" style="
+                    margin-top:6px;width:100%;padding:6px;border:none;border-radius:6px;
+                    background:rgba(220,53,69,.3);color:#fff;cursor:pointer;font-size:12px;
+                    transition:background 0.2s;
+                  " onmouseover="this.style.background='rgba(220,53,69,.5)'"
+                            onmouseout="this.style.background='rgba(220,53,69,.3)'">
+                            🗑️ Удалить
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p id="no-existing-files" style="color:#aaa;">Нет файлов.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <hr>
+        <h3 style="margin:0 0 8px;">{% if object %}Добавить новые файлы{% else %}Загрузить файлы{% endif %}</h3>
+        <p style="margin:0 0 10px;color:#fff;">
+            Загружайте файлы партиями. Можно добавлять сколько угодно раз.
+        </p>
+
+        <!-- Зона загрузки файлов -->
+        <div id="upload-zone" style="
+      border: 2px dashed rgba(255,255,255,0.3);
+      border-radius: 12px;
+      padding: 30px;
+      text-align: center;
+      margin-bottom: 20px;
+      background: rgba(14,66,67,0.1);
+      cursor: pointer;
+      transition: all 0.3s;
+    " ondragover="event.preventDefault(); this.style.background='rgba(14,66,67,0.2)'; this.style.borderColor='rgba(255,255,255,0.5)';"
+            ondragleave="this.style.background='rgba(14,66,67,0.1)'; this.style.borderColor='rgba(255,255,255,0.3)';"
+            ondrop="handleDrop(event)">
+            <input type="file" id="file-input" multiple accept="image/*,video/mp4,video/webm,video/ogg"
+                style="display:none;">
+            <div style="pointer-events:none;">
+                <svg width="48" height="48" style="margin-bottom:10px;opacity:0.7;" fill="currentColor"
+                    viewBox="0 0 20 20">
+                    <path
+                        d="M16.88 9.1A4 4 0 0 1 16 17H5a5 5 0 0 1-1-9.9V7a3 3 0 0 1 4.52-2.59A4.98 4.98 0 0 1 17 8c0 .38-.04.74-.12 1.1zM11 11h3l-4-4-4 4h3v3h2v-3z" />
+                </svg>
+                <p style="margin:0;font-size:16px;color:#fff;">Перетащите файлы сюда или нажмите для выбора</p>
+                <p style="margin:5px 0 0;font-size:14px;color:#aaa;">Поддерживаются изображения и видео</p>
+            </div>
+        </div>
+
+        <!-- Превью загруженных файлов -->
+        <div id="preview-container" style="display:none;margin-bottom:20px;">
+            <h4 style="margin:0 0 12px;color:#fff;">Загруженные файлы (<span id="file-count">0</span>)</h4>
+            <div id="preview-grid"
+                style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;"></div>
+        </div>
+
+        <!-- Индикатор загрузки -->
+        <div id="upload-progress" style="display:none;margin-bottom:20px;">
+            <div style="background:rgba(255,255,255,0.1);border-radius:8px;overflow:hidden;height:8px;">
+                <div id="progress-bar"
+                    style="background:linear-gradient(90deg,#0e4243,#1a7a7c);height:100%;width:0%;transition:width 0.3s;">
+                </div>
+            </div>
+            <p id="upload-status" style="margin:8px 0 0;color:#fff;font-size:14px;text-align:center;">Загрузка...</p>
+        </div>
+
+        <div class="row" style="margin-top:16px; gap:10px;">
+            <button type="submit" id="submit-btn" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:12px 20px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Сохранить</button>
+            <a href="{% url 'content:posts_list' %}" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Отмена</a>
+        </div>
+
+        <p id="status" style="margin-top:10px;color:#6c757d"></p>
+    </form>
+</div>
+
+<script>
+    (function () {
+        const uploadZone = document.getElementById('upload-zone');
+        const fileInput = document.getElementById('file-input');
+        const previewContainer = document.getElementById('preview-container');
+        const previewGrid = document.getElementById('preview-grid');
+        const fileCount = document.getElementById('file-count');
+        const uploadProgress = document.getElementById('upload-progress');
+        const progressBar = document.getElementById('progress-bar');
+        const uploadStatus = document.getElementById('upload-status');
+        const form = document.getElementById('post-form');
+        const submitBtn = document.getElementById('submit-btn');
+        const statusEl = document.getElementById('status');
+
+        const UPLOAD_URL = "{% url 'content:ajax_upload_media' %}";
+        const DELETE_URL = "{% url 'content:ajax_delete_media' %}";
+        const GET_URL = "{% url 'content:ajax_get_media' %}";
+        const DELETE_POST_MEDIA_URL = "{% url 'content:ajax_delete_post_media' %}";
+        const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        // Клик по зоне загрузки
+        uploadZone.addEventListener('click', () => fileInput.click());
+
+        // Выбор файлов через input
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                uploadFiles(Array.from(e.target.files));
+                e.target.value = ''; // Очищаем input для повторной загрузки
+            }
+        });
+
+        // Drag & Drop
+        window.handleDrop = function (e) {
+            e.preventDefault();
+            uploadZone.style.background = 'rgba(14,66,67,0.1)';
+            uploadZone.style.borderColor = 'rgba(255,255,255,0.3)';
+
+            const files = Array.from(e.dataTransfer.files).filter(f =>
+                f.type.startsWith('image/') || f.type.startsWith('video/')
+            );
+
+            if (files.length > 0) {
+                uploadFiles(files);
+            }
+        };
+
+        // Загрузка файлов через AJAX
+        async function uploadFiles(files) {
+            const formData = new FormData();
+            files.forEach(file => formData.append('files', file));
+
+            uploadProgress.style.display = 'block';
+            progressBar.style.width = '0%';
+            uploadStatus.textContent = `Загрузка ${files.length} файл(ов)...`;
+            submitBtn.disabled = true;
+
+            try {
+                const xhr = new XMLHttpRequest();
+
+                // Прогресс загрузки
+                xhr.upload.addEventListener('progress', (e) => {
+                    if (e.lengthComputable) {
+                        const percent = (e.loaded / e.total) * 100;
+                        progressBar.style.width = percent + '%';
+                    }
+                });
+
+                xhr.open('POST', UPLOAD_URL);
+                xhr.setRequestHeader('X-CSRFToken', CSRF_TOKEN);
+
+                xhr.onload = function () {
+                    if (xhr.status === 200) {
+                        const response = JSON.parse(xhr.responseText);
+                        if (response.success) {
+                            uploadStatus.textContent = `✓ Загружено ${response.files.length} файл(ов)`;
+                            setTimeout(() => {
+                                uploadProgress.style.display = 'none';
+                            }, 1500);
+
+                            // Обновляем превью
+                            loadPreview();
+                        } else {
+                            showError('Ошибка загрузки');
+                        }
+                    } else {
+                        showError('Ошибка сервера');
+                    }
+                    submitBtn.disabled = false;
+                };
+
+                xhr.onerror = function () {
+                    showError('Ошибка сети');
+                    submitBtn.disabled = false;
+                };
+
+                xhr.send(formData);
+
+            } catch (error) {
+                console.error('Upload error:', error);
+                showError('Ошибка загрузки: ' + error.message);
+                submitBtn.disabled = false;
+            }
+        }
+
+        // Загрузка превью
+        async function loadPreview() {
+            try {
+                const response = await fetch(GET_URL, {
+                    headers: {
+                        'X-CSRFToken': CSRF_TOKEN
+                    }
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.files.length > 0) {
+                    previewContainer.style.display = 'block';
+                    fileCount.textContent = data.total;
+                    previewGrid.innerHTML = '';
+
+                    data.files.forEach(file => {
+                        const item = createPreviewItem(file);
+                        previewGrid.appendChild(item);
+                    });
+                } else {
+                    previewContainer.style.display = 'none';
+                }
+            } catch (error) {
+                console.error('Load preview error:', error);
+            }
+        }
+
+        // Создание элемента превью
+        function createPreviewItem(file) {
+            const div = document.createElement('div');
+            div.className = 'preview-item';
+            div.style.cssText = 'position:relative;border:1px solid rgba(255,255,255,0.2);border-radius:10px;overflow:hidden;background:rgba(0,0,0,0.3);';
+
+            let mediaHTML = '';
+            if (file.kind === 'image') {
+                mediaHTML = `<img src="${file.url}" alt="${file.name}" style="width:100%;height:120px;object-fit:cover;display:block;">`;
+            } else {
+                mediaHTML = `<video src="${file.url}" style="width:100%;height:120px;object-fit:cover;display:block;" muted></video>`;
+            }
+
+            div.innerHTML = `
+      ${mediaHTML}
+      <div style="padding:8px;background:rgba(0,0,0,0.5);">
+        <p style="margin:0;font-size:12px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${file.name}">${file.name}</p>
+        <button type="button" class="delete-btn" data-file-id="${file.id}" style="
+          margin-top:6px;width:100%;padding:6px;border:none;border-radius:6px;
+          background:rgba(220,53,69,.3);color:#fff;cursor:pointer;font-size:12px;
+          transition:background 0.2s;
+        " onmouseover="this.style.background='rgba(220,53,69,.5)'"
+           onmouseout="this.style.background='rgba(220,53,69,.3)'">
+          🗑️ Удалить
+        </button>
+      </div>
+    `;
+
+            // Обработчик удаления
+            div.querySelector('.delete-btn').addEventListener('click', () => deleteFile(file.id));
+
+            return div;
+        }
+
+        // Удаление файла
+        async function deleteFile(fileId) {
+            if (!confirm('Удалить этот файл?')) return;
+
+            try {
+                const response = await fetch(DELETE_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': CSRF_TOKEN
+                    },
+                    body: JSON.stringify({ file_id: fileId })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    loadPreview();
+                    statusEl.textContent = '✓ Файл удален';
+                    setTimeout(() => statusEl.textContent = '', 2000);
+                } else {
+                    showError('Ошибка удаления');
+                }
+            } catch (error) {
+                console.error('Delete error:', error);
+                showError('Ошибка удаления: ' + error.message);
+            }
+        }
+
+        // Показ ошибки
+        function showError(message) {
+            uploadProgress.style.display = 'none';
+            statusEl.textContent = '❌ ' + message;
+            statusEl.style.color = '#dc3545';
+            setTimeout(() => {
+                statusEl.textContent = '';
+                statusEl.style.color = '#6c757d';
+            }, 3000);
+        }
+
+        // Удаление существующего медиафайла поста
+        async function deleteExistingMedia(mediaId) {
+            if (!confirm('Удалить этот файл из поста?')) return;
+
+            try {
+                const response = await fetch(DELETE_POST_MEDIA_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': CSRF_TOKEN
+                    },
+                    body: JSON.stringify({ media_id: mediaId })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Удаляем элемент из DOM
+                    const item = document.querySelector(`.existing-media-item[data-media-id="${mediaId}"]`);
+                    if (item) {
+                        item.style.animation = 'fadeOut 0.3s ease-out';
+                        setTimeout(() => {
+                            item.remove();
+
+                            // Проверяем, остались ли файлы
+                            const grid = document.getElementById('existing-media-grid');
+                            if (grid && grid.children.length === 0) {
+                                grid.remove();
+                                const container = document.getElementById('existing-media-container');
+                                if (container) {
+                                    container.innerHTML = '<p id="no-existing-files" style="color:#aaa;">Нет файлов.</p>';
+                                }
+                            }
+                        }, 300);
+                    }
+
+                    statusEl.textContent = '✓ Файл удален из поста';
+                    setTimeout(() => statusEl.textContent = '', 2000);
+                } else {
+                    showError(data.error || 'Ошибка удаления');
+                }
+            } catch (error) {
+                console.error('Delete existing media error:', error);
+                showError('Ошибка удаления: ' + error.message);
+            }
+        }
+
+        // Обработчики для кнопок удаления существующих файлов
+        document.querySelectorAll('.delete-existing-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mediaId = btn.dataset.mediaId;
+                deleteExistingMedia(mediaId);
+            });
+        });
+
+        // Отправка формы
+        form.addEventListener('submit', (e) => {
+            statusEl.textContent = 'Сохранение поста...';
+            submitBtn.disabled = true;
+        });
+
+        // Загружаем превью при загрузке страницы (только для создания нового поста)
+        if (form.dataset.isNew === 'true') {
+            loadPreview();
+        }
+    })();
+</script>
+
+<style>
+    .preview-item,
+    .existing-media-item {
+        animation: fadeIn 0.3s ease-in;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    @keyframes fadeOut {
+        from {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        to {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+    }
+
+    #upload-zone:hover {
+        background: rgba(14, 66, 67, 0.15) !important;
+        border-color: rgba(255, 255, 255, 0.4) !important;
+    }
+</style>
+{% endblock %}

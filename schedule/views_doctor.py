@@ -1,5 +1,6 @@
 # schedule/views_doctor.py
 from datetime import date as date_cls, timedelta
+
 from django.utils import timezone
 from django.core.mail import send_mail
 from django.conf import settings
@@ -25,6 +26,7 @@ from .archive_utils import (
     should_archive_appointment,
     archive_appointment,
 )
+from .smart_delay import extend_and_shift_next  # <<< добавили импорт
 
 User = get_user_model()
 
@@ -167,18 +169,22 @@ class DoctorAppointmentsView(APIView):
             return Response({"detail": "Приём запущен"})
 
         if action in {"extend_15", "extend_30", "extend_45"}:
+            # +15 / +30 / +45 добавляем к текущей длительности приёма
             add_min = int(action.split("_")[1])
-            prev_delay = appt.expected_delay_min
-            appt.expected_delay_min = prev_delay + add_min
-            appt.save(update_fields=["expected_delay_min"])
 
-            # сдвигаем только ближайшую следующую запись, если она попадает в коридор задержки
-            bumped = self._bump_next_if_needed(appt, add_min)
+            # Используем умную логику из smart_delay.py
+            result = extend_and_shift_next(appt, add_min)
+            bumped = bool(result.get("next_shifted"))
 
             msg = f"Продлили на +{add_min} мин."
             if bumped:
                 msg += " Следующая запись сдвинута и пациенту отправлено уведомление."
-            return Response({"detail": msg})
+
+            # Фронту достаточно detail, smart_delay можно использовать для дебага
+            return Response({
+                "detail": msg,
+                "smart_delay": result,
+            })
 
         if action == "no_show":
             # нет отдельного статуса — отметим как DECLINED и сразу в архив
@@ -232,43 +238,3 @@ class DoctorAppointmentsView(APIView):
                 send_mail(subj_d, body_d, settings.DEFAULT_FROM_EMAIL, [appt.doctor.email], fail_silently=True)
         except Exception:
             pass
-
-    def _bump_next_if_needed(self, appt, add_min: int) -> bool:
-        """
-        Сдвигаем только ближайшую следующую запись, если её старт попадает в «окно задержки»
-        текущего приёма. Окно = [appt.start, appt.start + expected_delay_min].
-        """
-        doctor = appt.doctor
-        day = timezone.localtime(appt.start).date()
-
-        # ближайшая после текущей
-        next_appt = (
-            Appointment.objects
-            .filter(doctor=doctor, start__date=day, start__gt=appt.start, status__in={"PENDING", "CONFIRMED"})
-            .order_by("start")
-            .first()
-        )
-        if not next_appt:
-            return False
-
-        delay_window_end = appt.start + timedelta(minutes=appt.expected_delay_min)
-        if next_appt.start <= delay_window_end:
-            new_start = next_appt.start + timedelta(minutes=add_min)
-            next_appt.start = new_start
-            next_appt.save(update_fields=["start"])
-
-            # письмо пациенту
-            try:
-                local_new = timezone.localtime(new_start).strftime("%Y-%m-%d %H:%M")
-                send_mail(
-                    "Перенос времени приёма",
-                    f"Ваш приём перенесён на {local_new} из-за небольшой задержки предыдущего пациента.",
-                    settings.DEFAULT_FROM_EMAIL,
-                    [next_appt.patient_email],
-                    fail_silently=True,
-                )
-            except Exception:
-                pass
-            return True
-
-        return False

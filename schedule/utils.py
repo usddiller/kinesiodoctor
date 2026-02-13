@@ -115,3 +115,23 @@ def generate_day_slots(doctor, date):
             cur += duration
 
     return slots
+# --- AVAILABLE DATES OVER RANGE ---
+
+def generate_available_dates(doctor, start_date, end_date):
+    """
+    Считает доступность по дням в диапазоне [start_date; end_date].
+    Возвращает список словарей: {"date": "YYYY-MM-DD", "count": <число слотов>},
+    только для дат, где слотов > 0.
+    """
+    if start_date > end_date:
+        return []
+
+    out = []
+    cur = start_date
+    while cur <= end_date:
+        slots = generate_day_slots(doctor, cur)
+        c = len(slots)
+        if c > 0:
+            out.append({"date": cur.isoformat(), "count": c})
+        cur += timedelta(days=1)
+    return out

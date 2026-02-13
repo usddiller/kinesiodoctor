@@ -18,7 +18,12 @@ STATICFILES_DIRS = [ BASE_DIR / 'static' ]
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key")
 DEBUG = os.getenv("DJANGO_DEBUG", "False") == "True"
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
-
+ALLOWED_HOSTS += [".ngrok-free.app"]
+# CSRF (Django 4.0+ требует схему)
+CSRF_TRUSTED_ORIGINS = [
+    'https://*.ngrok-free.app',
+]
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 LANGUAGE_CODE = os.getenv("LANGUAGE_CODE", "ru")
 TIME_ZONE = os.getenv("TIME_ZONE", "Asia/Almaty")
 USE_I18N = True

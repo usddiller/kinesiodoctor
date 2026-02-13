@@ -1,86 +1,121 @@
 # schedule/smart_delay.py
 from datetime import timedelta
+
 from django.utils import timezone
 from django.core.mail import send_mail
 from django.conf import settings
 from django.db import transaction
+
 from .models import Appointment
 
-BASE_DURATION = timedelta(hours=2)  # стандартная длительность приёма
+# стандартная длительность приёма (без задержки)
+BASE_DURATION = timedelta(hours=2)
 
 
 def _fmt_local(dt):
     return timezone.localtime(dt).strftime("%Y-%m-%d %H:%M")
 
 
-def _notify_shift_email(next_appt):
-    new_time = _fmt_local(next_appt.start)
+def _notify_shift_email(appt: Appointment):
+    """
+    Уведомление пациента о переносе его приёма.
+    """
+    new_time = _fmt_local(appt.start)
     subject = "Перенос времени приёма"
     body = (
-        f"Здравствуйте, {next_appt.patient_name}!\n\n"
+        f"Здравствуйте, {appt.patient_name}!\n\n"
         f"Ваш приём перенесён на {new_time}.\n"
         f"Если время неудобно — ответьте на письмо, мы подберём альтернативу.\n\n"
         f"Спасибо за понимание!"
     )
     try:
-        send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [next_appt.patient_email], fail_silently=True)
+        send_mail(
+            subject,
+            body,
+            settings.DEFAULT_FROM_EMAIL,
+            [appt.patient_email],
+            fail_silently=True,
+        )
     except Exception:
+        # не роняем транзакцию из-за проблем с почтой
         pass
 
 
 @transaction.atomic
 def extend_and_shift_next(appt: Appointment, added_minutes: int) -> dict:
     """
-    Умная задержка:
-      1) Увеличиваем длительность текущего приёма (накапливаем).
-      2) Сдвигаем ТОЛЬКО ближайший следующий приём, если новый конец текущего перекрывает его старт.
-      3) Обновляем expected_delay_min у обоих.
-      4) Отправляем e-mail пациенту следующего приёма.
+    Умная задержка с каскадным переносом, НО без нарастающего «раздувания»:
+
+      - продлеваем ТОЛЬКО текущий приём (его конец = start + BASE_DURATION + delay)
+      - все последующие приёмы считаем фиксированной длительности BASE_DURATION
+      - если следующий начинается раньше конца предыдущего — двигаем его вперёд до конца
+      - expected_delay_min у всех последующих = общее смещение их старта относительно исходного
+
+    В результате:
+      • первый сдвинули на +90 → все последующие тоже окажутся сдвинуты на +90,
+        а не на +180, +270 и т.д.
     """
     added_minutes = int(added_minutes)
 
-    # 1) накапливаем продление у текущего
-    appt.extra_duration_min = (appt.extra_duration_min or 0) + added_minutes
-    appt.expected_delay_min = (appt.expected_delay_min or 0) + added_minutes
-    appt.save(update_fields=["extra_duration_min", "expected_delay_min"])
+    # 1) увеличиваем задержку текущего приёма
+    current_delay = appt.expected_delay_min or 0
+    current_delay += added_minutes
+    appt.expected_delay_min = current_delay
+    appt.save(update_fields=["expected_delay_min"])
 
-    # 2) новый конец текущего
-    new_current_end = appt.start + BASE_DURATION + timedelta(minutes=appt.extra_duration_min)
+    # 2) фактический конец текущего приёма:
+    #    только для него учитываем задержку как расширение длительности
+    current_end = appt.start + BASE_DURATION + timedelta(minutes=current_delay)
 
-    # 3) ближайшая следующая запись в тот же день
-    next_appt = (
+    # 3) все последующие активные приёмы этого врача в тот же день
+    later_appts = (
         Appointment.objects
-        .filter(doctor=appt.doctor, start__date=appt.start.date(), start__gt=appt.start)
+        .filter(
+            doctor=appt.doctor,
+            start__date=appt.start.date(),
+            start__gt=appt.start,
+            status__in={"PENDING", "CONFIRMED"},
+        )
         .order_by("start")
-        .first()
     )
 
-    shifted = False
-    old_start_iso = None
-    new_start_iso = None
+    shifted_any = False
+    first_shifted = None
+    first_old_start = None
+    first_new_start = None
 
-    if next_appt and new_current_end > next_appt.start:
-        old_start = next_appt.start
-        # переносим start следующей записи РОВНО на new_current_end
-        next_appt.start = new_current_end
-        # фиксируем для UI — насколько перенесли следующего
-        delta_min = int((next_appt.start - old_start).total_seconds() // 60)
-        next_appt.expected_delay_min = (next_appt.expected_delay_min or 0) + max(delta_min, 0)
-        next_appt.save(update_fields=["start", "expected_delay_min"])
+    for nxt in later_appts:
+        # для всех этих приёмов длительность — всегда BASE_DURATION,
+        # delay влияет только на "на сколько они опоздали от исходного времени"
+        if nxt.start < current_end:
+            # нужно сдвинуть приём вперёд к current_end
+            old_start = nxt.start
+            delta = current_end - old_start
+            minutes_delta = int(delta.total_seconds() // 60)
 
-        shifted = True
-        old_start_iso = timezone.localtime(old_start).isoformat()
-        new_start_iso = timezone.localtime(next_appt.start).isoformat()
+            # новый старт — ровно в конце предыдущего
+            nxt.start = nxt.start + delta
+            # накапливаем задержку: на сколько этот приём сместился от своего исходного
+            nxt.expected_delay_min = (nxt.expected_delay_min or 0) + max(minutes_delta, 0)
+            nxt.save(update_fields=["start", "expected_delay_min"])
 
-        # 4) уведомляем пациента следующего приёма
-        _notify_shift_email(next_appt)
+            if not shifted_any:
+                shifted_any = True
+                first_shifted = nxt
+                first_old_start = old_start
+                first_new_start = nxt.start
+
+            # уведомляем пациента
+            _notify_shift_email(nxt)
+
+        # новый "конец цепочки" — старт этого приёма + базовая длительность
+        current_end = nxt.start + BASE_DURATION
 
     return {
         "current_id": str(appt.id),
         "current_expected_delay_min": appt.expected_delay_min,
-        "current_extra_duration_min": appt.extra_duration_min,
-        "next_shifted": shifted,
-        "next_id": str(next_appt.id) if (next_appt and shifted) else None,
-        "next_old_start_iso": old_start_iso,
-        "next_new_start_iso": new_start_iso,
+        "next_shifted": shifted_any,
+        "next_id": str(first_shifted.id) if shifted_any and first_shifted else None,
+        "next_old_start_iso": timezone.localtime(first_old_start).isoformat() if first_old_start else None,
+        "next_new_start_iso": timezone.localtime(first_new_start).isoformat() if first_new_start else None,
     }

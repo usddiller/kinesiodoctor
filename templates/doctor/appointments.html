@@ -1,12 +1,75 @@
 {% extends "base.html" %}
 {% block title %}Заявки врача{% endblock %}
 {% block content %}
-<style></style>
-<div class="card"  style="background-color:rgba(0,0,0,0.7);">
-  <h2>Все заявки</h2>
+<style>
+  #doctor-requests.card{ background:rgba(0,0,0,.7) }
+  #doctor-requests .controls{ display:flex; gap:12px; align-items:center }
+  #doctor-requests .controls input[type="search"]{ flex:1; max-width:none }
+  #doctor-requests .section{ margin-top:16px }
+  #doctor-requests .section + .section{ margin-top:20px }
+  #doctor-requests .page-actions{
+    margin-top:32px; padding-top:24px; border-top:1px solid rgba(255,255,255,.1);
+    display:flex; gap:12px; justify-content:center; flex-wrap:wrap; text-align:center
+  }
 
-  <div class="row" style="gap:12px; align-items:center;">
-    <input id="q" type="search" placeholder="Поиск по имени, телефону, e-mail, описанию" style="flex:1;max-width:none;">
+  /* ===== КНОПКИ ===== */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    padding:12px 20px; border-radius:9999px;
+    border:2px solid #fff; font-weight:600; line-height:1; color:#fff;
+    cursor:pointer; text-decoration:none;
+    transition:transform .15s, box-shadow .2s, background-color .2s, border-color .2s, opacity .2s;
+    box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 10px 24px rgba(0,0,0,.28)
+  }
+  .btn:disabled{ opacity:.55; cursor:not-allowed; transform:none }
+  .btn:hover{ transform:translateY(-1px) }
+  .btn:active{ transform:translateY(0); box-shadow:0 0 0 rgba(0,0,0,0), 0 6px 16px rgba(0,0,0,.35) inset }
+  .btn:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(255,255,255,.2), 0 0 0 6px rgba(14,66,67,.35) }
+
+  /* Чёрные кнопки переноса времени */
+  .btn--extend{
+    background:#000;
+    border-color:#fff;
+    color:#fff;
+  }
+  .btn--extend:hover{ background:#111 }
+
+  /* Цветные кнопки — тоже с белой границей и белым текстом */
+  .btn--teal{
+    background:linear-gradient(180deg, rgba(22,96,98,.98), rgba(14,66,67,.98));
+    border-color:#fff;
+    color:#fff;
+  }
+  .btn--green{
+    background:linear-gradient(180deg, rgba(46,184,77,1), rgba(34,139,61,1));
+    border-color:#fff;
+    color:#fff;
+  }
+  .btn--danger{
+    background:linear-gradient(180deg, rgba(235,74,88,1), rgba(193,54,69,1));
+    border-color:#fff;
+    color:#fff;
+  }
+
+  .appointment-card{ padding:12px 0; border-bottom:1px dashed rgba(255,255,255,.08) }
+  .appointment-card h4{ margin:0 0 6px 0 }
+  .appointment-card .meta{ margin:4px 0 }
+  .appointment-card .actions{ display:flex; flex-wrap:wrap; gap:10px; margin-top:12px }
+  .status{ padding:4px 10px; border-radius:9999px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); font-size:12px }
+  .status.running{ background:rgba(0,255,170,.12); border-color:rgba(0,255,170,.4) }
+
+  /* Переключатель (на месте заголовка) */
+  #doctor-requests .view-toggle{ display:flex; gap:8px; margin:0 0 12px 0 }
+</style>
+
+<div id="doctor-requests" class="card">
+  <div class="view-toggle" role="tablist" aria-label="Переключение списка">
+    <button id="showActive"  type="button" class="btn btn--teal" aria-pressed="true">Активные</button>
+    <button id="showArchive" type="button" class="btn btn--teal" aria-pressed="false">Архив</button>
+  </div>
+
+  <div class="row controls">
+    <input id="q" type="search" placeholder="Поиск по имени, телефону, e-mail, описанию">
     <select id="statusFilter">
       <option value="">Все статусы</option>
       <option value="PENDING">PENDING</option>
@@ -22,49 +85,28 @@
       <option value="status_asc">Статус ↑</option>
       <option value="status_desc">Статус ↓</option>
     </select>
-    <button id="reload" style="
-      display:inline-flex;align-items:center;justify-content:center;
-      padding:10px 16px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
-      background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-      transition:background-color .25s,box-shadow .25s,transform .2s;
-      box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-    " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-       onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Обновить</button>
+    <button id="reload" class="btn btn--teal">Обновить</button>
   </div>
 
-  <div style="margin-top:16px;">
+  <div id="section-active" class="section">
     <h3>Активные</h3>
     <div id="active-list">Загрузка…</div>
   </div>
 
-  <div style="margin-top:20px;">
+  <div id="section-archive" class="section" hidden>
     <h3>История</h3>
     <div id="inactive-list">Загрузка…</div>
   </div>
 
-  <div style="margin-top:32px;padding-top:24px;border-top:1px solid rgba(255,255,255,.1);text-align:center;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-    <a href="{% url 'change-password' %}" style="
-      display:inline-flex;align-items:center;justify-content:center;gap:8px;
-      padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
-      background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-      transition:background-color .25s,box-shadow .25s,transform .2s;
-      box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-    " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-       onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+  <div class="page-actions">
+    <a href="{% url 'change-password' %}" class="btn btn--teal">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
       </svg>
       Сменить пароль
     </a>
-    <a href="{% url 'logout' %}" style="
-      display:inline-flex;align-items:center;justify-content:center;gap:8px;
-      padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
-      background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
-      transition:background-color .25s,box-shadow .25s,transform .2s;
-      box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
-    " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
-       onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+    <a href="{% url 'logout' %}" class="btn btn--danger">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
       </svg>
       Выйти
@@ -74,6 +116,7 @@
 
 <script>
 (function(){
+  /* ====== Утилиты ====== */
   function getCookie(name) {
     const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
     return m ? m.pop() : '';
@@ -87,136 +130,135 @@
   const activeList = document.getElementById('active-list');
   const inactiveList = document.getElementById('inactive-list');
 
-  let cache = { active: [], inactive: [] };
-  // локальный флажок «приём начат» по id (UI-гейт)
-  const running = new Map();
+  /* ===== Переключение активные/архив ===== */
+  const secActive  = document.getElementById('section-active');
+  const secArchive = document.getElementById('section-archive');
+  const btnActive  = document.getElementById('showActive');
+  const btnArchive = document.getElementById('showArchive');
 
+  function setView(view){
+    const isArchive = view === 'archive';
+    secActive.hidden  = isArchive;
+    secArchive.hidden = !isArchive;
+    btnActive.setAttribute('aria-pressed', String(!isArchive));
+    btnArchive.setAttribute('aria-pressed', String(isArchive));
+  }
+
+  btnActive.addEventListener('click', ()=> setView('active'));
+  btnArchive.addEventListener('click', ()=> setView('archive'));
+
+  let cache = { active: [], inactive: [] };
+  let lastRenderedKey = '';
+  let loadController = null;
+
+  /* ====== Локальный флаг «идёт приём» (переживает перезагрузку вкладки) ====== */
+  const STORAGE_KEY = 'dr_running';
+  function loadRunning(){
+    try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}'); }
+    catch { return {}; }
+  }
+  function saveRunning(map){
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+  }
+  let running = loadRunning(); // { "<id>": true }
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, ch => (
+    ch === '&' ? '&amp;' :
+    ch === '<' ? '&lt;'  :
+    ch === '>' ? '&gt;'  :
+    ch === '"' ? '&quot;': '&#39;'
+  ));
+
+  /* ====== Рендер ====== */
   function renderList(container, items, archived) {
     if (!items.length) {
       container.textContent = archived ? 'История пуста' : 'Активных заявок нет';
       return;
     }
+
     container.innerHTML = items.map(it => {
       const when = new Date(it.start_iso).toLocaleString();
-      const status = (it.status_code || it.status || '').toUpperCase();
-      const desc = it.description ? `<div class="meta">📝 ${it.description}</div>` : '';
-      const delayed = it.expected_delay_min ? `<div class="meta">⏱ Задержка: ${it.expected_delay_min} мин</div>` : '';
-      const extra = archived
-        ? `<small>Архивировано: ${new Date(it.archived_at).toLocaleString()}</small>`
-        : '';
-      const started = running.get(it.id) === true;
+      const status = String(it.status_code || it.status || '').toUpperCase();
+      const started = it._started === true;
+
+      const desc = it.description
+        ? `<div class="meta">📝 ${esc(it.description)}</div>` : '';
+      const delayed = it.expected_delay_min
+        ? `<div class="meta">⏱ Задержка: ${Number(it.expected_delay_min)} мин</div>` : '';
+
+      const runningBadge = started
+        ? `<span class="status running">ИДЁТ ПРИЁМ</span>` : '';
+      const statusBadge =
+        `<span class="status ${esc(status.toLowerCase())}">${esc(status)}</span>`;
 
       const actions = archived
-        ? `<div class="actions"><button data-stub-id="${it.id}" data-action="hide" style="
-          display:inline-flex;align-items:center;justify-content:center;
-          padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-          background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
-          transition:background-color .25s,box-shadow .25s,transform .2s;
-          box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
-        " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
-           onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Удалить из истории</button></div>`
-        : `<div class="actions">
-             <button data-id="${it.id}" data-action="confirm" style="
-               display:inline-flex;align-items:center;justify-content:center;
-               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-               background:rgba(40,167,69,.22);color:#fff;border:1px solid rgba(40,167,69,.35);
-               transition:background-color .25s,box-shadow .25s,transform .2s;
-               box-shadow:0 0 0 1px rgba(40,167,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
-             " onmouseover="this.style.background='rgba(40,167,69,.30)';this.style.transform='translateY(-1px)'"
-                onmouseout="this.style.background='rgba(40,167,69,.22)';this.style.transform='translateY(0)'">Подтвердить</button>
-             <button data-id="${it.id}" data-action="cancel" style="
-               display:inline-flex;align-items:center;justify-content:center;
-               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-               background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
-               transition:background-color .25s,box-shadow .25s,transform .2s;
-               box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
-             " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
-                onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Отменить</button>
-             <button data-id="${it.id}" data-action="complete" style="
-               display:inline-flex;align-items:center;justify-content:center;
-               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-               transition:background-color .25s,box-shadow .25s,transform .2s;
-               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Выполнено</button>
-             <button data-id="${it.id}" data-action="start" style="
-               display:inline-flex;align-items:center;justify-content:center;
-               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-               transition:background-color .25s,box-shadow .25s,transform .2s;
-               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Начать приём</button>
-             <button data-id="${it.id}" data-action="extend_15" ${started ? '' : 'disabled'} style="
-               display:inline-flex;align-items:center;justify-content:center;
-               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-               transition:background-color .25s,box-shadow .25s,transform .2s;
-               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">+15 мин</button>
-             <button data-id="${it.id}" data-action="extend_30" ${started ? '' : 'disabled'} style="
-               display:inline-flex;align-items:center;justify-content:center;
-               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-               transition:background-color .25s,box-shadow .25s,transform .2s;
-               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">+30 мин</button>
-             <button data-id="${it.id}" data-action="extend_45" ${started ? '' : 'disabled'} style="
-               display:inline-flex;align-items:center;justify-content:center;
-               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-               transition:background-color .25s,box-shadow .25s,transform .2s;
-               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">+45 мин</button>
-             <button data-id="${it.id}" data-action="no_show" style="
-               display:inline-flex;align-items:center;justify-content:center;
-               padding:6px 12px;border-radius:8px;font-weight:500;border:none;cursor:pointer;
-               background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-               transition:background-color .25s,box-shadow .25s,transform .2s;
-               box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-             " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-                onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Не явился</button>
+        ? `<div class="actions">
+             <button data-stub-id="${esc(it.id)}"
+                     data-action="hide"
+                     class="btn btn--danger">
+               Удалить из истории
+             </button>
+           </div>`
+        : `<div class="actions" data-id="${esc(it.id)}">
+             <button data-action="confirm" class="btn btn--green">Подтвердить</button>
+             <button data-action="cancel"  class="btn btn--danger">Отменить</button>
+             <button data-action="complete" class="btn btn--teal">Выполнено</button>
+             <button data-action="start" class="btn btn--teal">Начать приём</button>
+             <button data-action="extend_15" ${started ? '' : 'disabled'} class="btn btn--extend">+15 мин</button>
+             <button data-action="extend_30" ${started ? '' : 'disabled'} class="btn btn--extend">+30 мин</button>
+             <button data-action="extend_45" ${started ? '' : 'disabled'} class="btn btn--extend">+45 мин</button>
+             <button data-action="no_show" class="btn btn--teal">Не явился</button>
            </div>`;
+
       return `
         <div class="appointment-card">
-          <h4>${when}</h4>
-          <div class="meta">
-            <span class="status ${status.toLowerCase()}">${status}</span>
-            ${extra}
-          </div>
-          <div class="meta"><strong>${it.patient_name || ''}</strong></div>
-          <div class="meta">📞 ${it.patient_phone || ''} | ✉️ ${it.patient_email || ''}</div>
+          <h4>${esc(when)}</h4>
+          <div class="meta">${runningBadge} ${statusBadge}</div>
+          <div class="meta"><strong>${esc(it.patient_name || '')}</strong></div>
+          <div class="meta">📞 ${esc(it.patient_phone || '')} | ✉️ ${esc(it.patient_email || '')}</div>
           ${delayed}
           ${desc}
           ${actions}
-        </div>
-      `;
+        </div>`;
     }).join('');
   }
 
-  function sortItems(items) {
-    const v = sortBy.value;
-    const copy = items.slice();
-    if (v === 'start_asc' || v === 'start_desc') {
-      copy.sort((a,b)=> new Date(a.start_iso) - new Date(b.start_iso));
-      if (v === 'start_desc') copy.reverse();
-    } else if (v === 'status_asc' || v === 'status_desc') {
-      copy.sort((a,b)=> String(a.status_code||a.status).localeCompare(String(b.status_code||b.status)));
-      if (v === 'status_desc') copy.reverse();
+  /* ====== Сортировка ====== */
+  function sortItems(items, mode, isActiveSection) {
+    const arr = items.slice();
+
+    if (isActiveSection) {
+      // 1) идёт приём → 2) CONFIRMED → 3) прочие, затем по дате
+      arr.sort((a,b)=>{
+        const sa = String(a.status_code||a.status||'').toUpperCase();
+        const sb = String(b.status_code||b.status||'').toUpperCase();
+        const ra = a._started ? 0 : (sa === 'CONFIRMED' ? 1 : 2);
+        const rb = b._started ? 0 : (sb === 'CONFIRMED' ? 1 : 2);
+        if (ra !== rb) return ra - rb;
+        return new Date(a.start_iso) - new Date(b.start_iso);
+      });
     }
-    return copy;
+
+    if (mode === 'start_asc' || mode === 'start_desc') {
+      arr.sort((a,b)=> new Date(a.start_iso) - new Date(b.start_iso));
+      if (mode === 'start_desc') arr.reverse();
+    } else if (mode === 'status_asc' || mode === 'status_desc') {
+      arr.sort((a,b)=>
+        String(a.status_code||a.status).localeCompare(String(b.status_code||b.status))
+      );
+      if (mode === 'status_desc') arr.reverse();
+    }
+    return arr;
   }
 
+  /* ====== Фильтры + рендер ====== */
   function applyFilters() {
     const term = (q.value || '').trim().toLowerCase();
     const st = statusFilter.value;
+    const v = sortBy.value;
 
     const filterFn = (it) => {
-      const status = (it.status_code || it.status || '').toUpperCase();
+      const status = String(it.status_code || it.status || '').toUpperCase();
       if (st && status !== st) return false;
       if (!term) return true;
       const hay = [
@@ -229,97 +271,170 @@
       return hay.includes(term);
     };
 
-    const a = sortItems(cache.active.filter(filterFn));
-    const i = sortItems(cache.inactive.filter(filterFn));
+    const a = sortItems(cache.active.filter(filterFn),   v, true);
+    const i = sortItems(cache.inactive.filter(filterFn), v, false);
 
-    renderList(activeList, a, false);
+    const key = JSON.stringify([
+      term, st, v,
+      a.map(x=>x.id),
+      i.map(x=>x.id),
+      a.map(x=>x._started)
+    ]);
+    if (key === lastRenderedKey) return;
+    lastRenderedKey = key;
+
+    renderList(activeList,   a, false);
     renderList(inactiveList, i, true);
-    bindButtons();
   }
 
+  /* ====== Загрузка ====== */
   async function loadAll() {
-    activeList.textContent = 'Загрузка…';
-    inactiveList.textContent = 'Загрузка…';
-    const res = await fetch('/api/schedule/doctor/appointments/');
-    const data = await res.json();
-    if (!res.ok) {
-      activeList.textContent = data.detail || 'Ошибка';
-      inactiveList.textContent = data.detail || 'Ошибка';
-      return;
+    try {
+      if (loadController) loadController.abort();
+      loadController = new AbortController();
+
+      activeList.textContent = 'Загрузка…';
+      inactiveList.textContent = 'Загрузка…';
+
+      const res = await fetch('/api/schedule/doctor/appointments/', {
+        signal: loadController.signal
+      });
+      const text = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error('Некорректный JSON');
+      }
+      if (!res.ok) throw new Error(data.detail || 'Ошибка');
+
+      const act   = Array.isArray(data.active_appointments)   ? data.active_appointments   : [];
+      const inact = Array.isArray(data.inactive_appointments) ? data.inactive_appointments : [];
+
+      // переносим локальные флаги только для тех, что реально остались в активных
+      const newRunning = {};
+      for (const it of act) {
+        if (running[String(it.id)]) {
+          it._started = true;
+          newRunning[String(it.id)] = true;
+        }
+      }
+      running = newRunning;
+      saveRunning(running);
+
+      cache.active   = act;
+      cache.inactive = inact;
+
+      lastRenderedKey = '';
+      applyFilters();
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      const msg = err?.message || 'Ошибка';
+      activeList.textContent = msg;
+      inactiveList.textContent = msg;
     }
-    cache.active = data.active_appointments || [];
-    cache.inactive = data.inactive_appointments || [];
-    applyFilters();
   }
 
-  function bindButtons() {
-    // активные
-    activeList.querySelectorAll('button').forEach(btn=>{
-      btn.addEventListener('click', async ()=>{
-        const id = btn.getAttribute('data-id');
-        const action = btn.getAttribute('data-action');
-        if (!action) return;
+  /* ====== Действия ====== */
+  async function handleAction(action, id, stubId) {
+    if (!action) return;
 
-        if (action === 'start') {
-          running.set(id, true);
-          // отправим на сервер для логов/симметрии
-          const r = await fetch(`/api/schedule/doctor/appointments/?id=${id}`, {
-            method:'PATCH',
-            headers:{'Content-Type':'application/json','X-CSRFToken': csrftoken},
-            body: JSON.stringify({action})
-          });
-          if (!r.ok) {
-            const d = await r.json();
-            alert(d.detail || 'Ошибка');
-            running.delete(id);
-          }
-          applyFilters();
-          return;
-        }
-
-        if (action === 'complete' && !confirm('Точно отметить запись как выполненную?')) return;
-        if (action === 'cancel'   && !confirm('Отменить запись?')) return;
-        if (action.startsWith('extend_') && running.get(id) !== true) {
-          alert('Сначала нажмите «Начать приём».');
-          return;
-        }
-
-        const res2 = await fetch(`/api/schedule/doctor/appointments/?id=${id}`, {
-          method:'PATCH',
-          headers:{'Content-Type':'application/json','X-CSRFToken': csrftoken},
-          body: JSON.stringify({action})
-        });
-        const d2 = await res2.json().catch(()=> ({}));
-        if (!res2.ok) { alert(d2.detail || JSON.stringify(d2) || 'Ошибка'); return; }
-
-        // Перечитываем список (UI всегда в консистентном состоянии)
-        await loadAll();
-      });
-    });
-
-    // архивные
-    inactiveList.querySelectorAll('button').forEach(btn=>{
-      btn.addEventListener('click', async ()=>{
-        const stubId = btn.getAttribute('data-stub-id');
-        const action = btn.getAttribute('data-action');
-        if (action !== 'hide' || !stubId) return;
+    try {
+      // удаление из истории
+      if (action === 'hide' && stubId) {
         if (!confirm('Удалить эту запись из истории?')) return;
-        const res2 = await fetch(`/api/schedule/doctor/appointments/?stub_id=${stubId}`, {
-          method:'DELETE',
-          headers:{'X-CSRFToken': csrftoken}
-        });
+
+        const res2 = await fetch(
+          `/api/schedule/doctor/appointments/?stub_id=${encodeURIComponent(stubId)}`,
+          {
+            method:'DELETE',
+            headers:{'X-CSRFToken': csrftoken}
+          }
+        );
         const d2 = await res2.json().catch(()=> ({}));
-        if (!res2.ok) { alert(d2.detail || JSON.stringify(d2) || 'Ошибка'); return; }
+        if (!res2.ok) throw new Error(d2.detail || JSON.stringify(d2) || 'Ошибка');
+
         await loadAll();
-      });
-    });
+        return;
+      }
+
+      if (!id) return;
+
+      if (action === 'complete' && !confirm('Точно отметить запись как выполненную?')) return;
+      if (action === 'cancel'   && !confirm('Отменить запись?')) return;
+
+      // переносы только после старта приёма
+      if (action.startsWith('extend_') && !running[id]) {
+        alert('Сначала нажмите «Начать приём».');
+        return;
+      }
+
+      const res = await fetch(
+        `/api/schedule/doctor/appointments/?id=${encodeURIComponent(id)}`,
+        {
+          method:'PATCH',
+          headers:{
+            'Content-Type':'application/json',
+            'X-CSRFToken': csrftoken
+          },
+          body: JSON.stringify({ action })
+        }
+      );
+      const d = await res.json().catch(()=> ({}));
+      if (!res.ok) throw new Error(d.detail || JSON.stringify(d) || 'Ошибка');
+
+      // локальные быстрые реакции
+      if (action === 'start') {
+        running[id] = true;
+        saveRunning(running);
+      }
+      if (action === 'complete' || action === 'cancel' || action === 'no_show') {
+        if (running[id]) {
+          delete running[id];
+          saveRunning(running);
+        }
+      }
+
+      // подтянуть обновлённые времена и задержки, письма уже отправлены сервером
+      await loadAll();
+    } catch (e) {
+      alert(e?.message || 'Ошибка');
+    }
   }
 
-  q.addEventListener('input', applyFilters);
+  // Делегирование событий
+  activeList.addEventListener('click', (ev)=>{
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    const action = btn.getAttribute('data-action');
+    const id = btn.closest('.actions')?.getAttribute('data-id');
+    handleAction(action, id, null);
+  });
+
+  inactiveList.addEventListener('click', (ev)=>{
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    const action = btn.getAttribute('data-action');
+    const stubId = btn.getAttribute('data-stub-id');
+    handleAction(action, null, stubId);
+  });
+
+  // Дебаунс и события формы
+  function debounce(fn, ms){
+    let t;
+    return (...a)=>{
+      clearTimeout(t);
+      t = setTimeout(()=>fn(...a), ms);
+    };
+  }
+  const debouncedApply = debounce(applyFilters, 200);
+  q.addEventListener('input', debouncedApply);
   statusFilter.addEventListener('change', applyFilters);
   sortBy.addEventListener('change', applyFilters);
   reloadBtn.addEventListener('click', loadAll);
 
+  // стартовое состояние
+  setView('active');
   loadAll();
 })();
 </script>

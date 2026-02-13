@@ -1,55 +1,170 @@
 {% extends "base.html" %}
 {% block title %}Запись на приём{% endblock %}
 {% block content %}
-<style>/* Общий стиль кнопок */
-  button,
-  .main-nav a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px 16px;
-    border-radius: 6px;
-    font-size: 15px;
-    font-weight: 500;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background 0.2s, color 0.2s;
-    border: none;
+
+<style>
+  /* Карточка страницы */
+  .card{ background: rgba(0,0,0,.7); }
+
+  /* Ряды формы */
+  .row{ display:flex; gap:12px; align-items:center; margin:10px 0; }
+  .row > label{ min-width:160px; }
+
+  /* Сообщения */
+  .flash{ padding:10px 12px; border-radius:10px; margin:10px 0; display:none; }
+  .flash.error{ background:rgba(220,53,69,.12); color:#ffc2c7; border:1px solid rgba(220,53,69,.35); }
+  .flash.success{ background:rgba(40,167,69,.12); color:#b7f1bf; border:1px solid rgba(40,167,69,.35); }
+  .text-muted{ opacity:.85; }
+
+  /* Кнопка */
+  button, .btn{
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:6px 12px; border-radius:999px; font-weight:500; border:none; cursor:pointer;
+    background:#000; color:#fff; border:1px solid #fff;
+    transition:background-color .25s, box-shadow .25s, transform .2s;
+    box-shadow:0 0 0 1px rgba(14,66,67,.35) inset, 0 6px 14px rgba(0,0,0,.18)
+  }
+  button:hover, .btn:hover{ background:rgba(14,66,67,.30); transform:translateY(-1px); }
+  button:active, .btn:active{ transform:translateY(0); }
+  button:disabled{ opacity:.55; cursor:not-allowed; transform:none; }
+
+  /* Пилюли дат и кнопки слотов */
+  .days-grid{ display:flex; flex-wrap:wrap; gap:8px; }
+  .day-pill{ min-width:84px; }
+  .slot-btn{ min-width:84px; }
+  .days-toolbar{ display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+
+  /* Секции */
+  #slots-wrap{ align-items:flex-start; }
+
+  /* Дропзона и список файлов */
+  #dropzone {
+    background: rgba(255,255,255,.06);
+    border: 2px dashed rgba(255,255,255,.25);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    transition: all .25s;
+  }
+  #dropzone.dragover { border-color: rgba(77,171,247,.8); background: rgba(255,255,255,.08); }
+  #file-list { margin-top: 12px; display: none; }
+  #file-list-ul {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  #file-list-ul li {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 12px; background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+  }
+  /* ====== Mobile-first адаптация: только переупорядочивание/размеры ====== */
+
+/* ≤ 900px: мягкая адаптация */
+@media (max-width: 900px){
+  .card{ padding:16px; }
+  .row{ gap:10px; }
+  .days-toolbar{ flex-wrap:wrap; row-gap:6px }
+  .day-pill,.slot-btn{ min-width:72px }
+}
+
+/* ≤ 768px: колонки в одну, подписи над полями */
+@media (max-width: 768px){
+  .row{
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .row > label{
+    min-width: 0;
+    margin-bottom: 6px;
+  }
+  .row input[type="text"],
+  .row input[type="tel"],
+  .row input[type="email"],
+  .row input[type="date"],
+  .row textarea,
+  .row select{
+    width: 100%;
+    box-sizing: border-box;
   }
 
-  /* Основные цвета */
-  button.primary, .main-nav a.primary {
-    background: #0e4243;
-    color: #fff;
-  }
-  button.primary:hover, .main-nav a.primary:hover {
-    background: #106061;
-  }
-
-  /* Второстепенные (слоты времени) */
-  button.secondary {
-    background: #fff;
-    color: #0e4243;
-    border: 1px solid #0e4243;
-  }
-  button.secondary:hover {
-    background: #e6f3f3;
+  /* Блок доступных дат и слотов */
+  #avail-row{ align-items: stretch !important; }
+  .days-grid{ gap:10px }
+  .day-pill,.slot-btn{
+    padding:8px 12px;
+    flex: 1 1 calc(50% - 10px);   /* 2 в ряд */
+    text-align:center;
   }
 
-  /* Активная кнопка (выбранный слот) */
-  button.success {
-    background: #0b6ef3;
-    color: #fff;
+  /* Тулбар дней */
+  .days-toolbar{
+    justify-content: space-between;
   }
-  button.success:hover {
-    background: #095dc7;
+  .days-toolbar > *{
+    flex: 0 0 auto;
   }
-  </style>
-<div class="card" style="background-color:rgba(0,0,0,0.7)">
+
+  /* Дропзона и список файлов */
+  #dropzone{ padding:14px }
+  #file-list-ul li{
+    align-items: flex-start;
+    gap: 10px;
+  }
+  #file-list-ul li > div{
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    flex: 1 1 auto;
+  }
+
+  /* Кнопки: удобный тап-таргет */
+  button,.btn{ min-height:44px }
+  .slot-btn{ min-height:40px }
+}
+
+/* ≤ 560px: компактнее и единая колонка */
+@media (max-width: 560px){
+  h2{ font-size: 1.25rem; margin: 0 0 10px }
+  .card{ padding:12px }
+  .days-toolbar{
+    gap:8px;
+  }
+  .days-toolbar span.text-muted{
+    flex: 1 1 100%;
+    order: 1;
+  }
+  #avail-range{ flex:1 1 auto }
+  #avail-reload{ flex:0 0 auto }
+
+  /* Пилюли и слоты — на всю ширину (1 в строке) */
+  .day-pill,.slot-btn{
+    flex: 1 1 100%;
+  }
+
+  /* Блок слотов — вертикально */
+  #slots{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* Кнопка отправки — на всю ширину */
+  #submit{ width:100% }
+}
+
+/* ≤ 400px: максимально плотная раскладка */
+@media (max-width: 400px){
+  .card{ padding:10px }
+  .row{ gap:8px; margin:8px 0 }
+  .day-pill small{ display:none } /* скрыть счетчик для экономии места, если нужно */
+  #dropzone p{ font-size:.9rem }
+}
+</style>
+
+<div class="card">
   <h2>Запись на приём</h2>
 
-  <div id="form-errors" class="flash error" style="display:none;"></div>
-  <div id="form-success" class="flash success" style="display:none;"></div>
+  <div id="form-errors" class="flash error"></div>
+  <div id="form-success" class="flash success"></div>
 
   <form id="book-form" onsubmit="return false" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
@@ -60,9 +175,27 @@
       <input type="date" id="date" required>
     </div>
 
-    <div id="slots-wrap" class="row" style="align-items:flex-start; display:none;">
+    <!-- Доступные даты -->
+    <div class="row" id="avail-row" style="align-items:flex-start;">
+      <label>Доступные даты</label>
+      <div style="flex:1; min-width:260px;">
+        <div class="days-toolbar">
+          <span class="text-muted">Показываю ближайшие</span>
+          <select id="avail-range">
+            <option value="14">14 дней</option>
+            <option value="21" selected>21 день</option>
+            <option value="30">30 дней</option>
+          </select>
+          <button type="button" id="avail-reload">Обновить</button>
+        </div>
+        <div id="avail-days" class="days-grid"><span class="text-muted">Загрузка…</span></div>
+        <div id="avail-note" class="text-muted" style="margin-top:6px; display:none;"></div>
+      </div>
+    </div>
+
+    <div id="slots-wrap" class="row" style="display:none;">
       <label>Свободные слоты</label>
-      <div id="slots" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+      <div id="slots" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
     </div>
 
     <div class="row">
@@ -82,211 +215,396 @@
       <textarea id="description" rows="3" placeholder="Коротко опишите проблему (необязательно)"></textarea>
     </div>
 
-    <div class="row">
+    <style>
+      /* Дропзона (дубль для изоляции формы — оставляю как есть) */
+      #dropzone { background: rgba(255,255,255,.06); border: 2px dashed rgba(255,255,255,.25);
+                  border-radius: 12px; padding: 16px; text-align: center; transition: all .25s; }
+      #dropzone.dragover { border-color: rgba(77,171,247,.8); background: rgba(255,255,255,.08); }
+      #file-list { margin-top: 12px; display: none; }
+      #file-list-ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      #file-list-ul li { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+                         padding: 10px 12px; background: rgba(255,255,255,.06);
+                         border: 1px solid rgba(255,255,255,.12); border-radius: 10px; }
+    </style>
+
+    <div class="row" style="align-items:flex-start;">
       <label for="attachments">Анализы/файлы</label>
-      <input id="attachments" type="file" name="attachments" multiple
-             accept="image/*,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <div style="flex:1;min-width:260px;">
+        <input id="attachments" type="file" multiple
+               accept="image/*,application/pdf,application/msword,application/vnd.ms-excel,
+                       application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,
+                       application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+               style="display:none">
+
+        <div id="dropzone">
+          <p class="text-muted" style="margin:0 0 8px;">Перетащите файлы сюда или нажмите кнопку</p>
+          <button type="button" id="pick-files" class="btn">Добавить файлы</button>
+        </div>
+
+        <div id="file-list">
+          <h4 style="margin:8px 0;">Выбрано файлов:</h4>
+          <ul id="file-list-ul"></ul>
+        </div>
+
+        <p class="text-muted" style="margin:10px 0 0;">
+          Можно добавлять партиями (фото, PDF, DOC/XLS) — все уйдут врачу.
+        </p>
+      </div>
     </div>
-    <p style="margin:-6px 0 10px 0;color:#6c757d;">Можно выбрать несколько файлов (фото, PDF, DOC/XLS). Они придут врачу на почту.</p>
+
+    <script>
+    (function(){
+      const inputEl    = document.getElementById('attachments');
+      const pickBtn    = document.getElementById('pick-files');
+      const dropzone   = document.getElementById('dropzone');
+      const fileList   = document.getElementById('file-list');
+      const fileListUl = document.getElementById('file-list-ul');
+      let filesStore   = [];
+
+      function fileKey(f){ return [f.name, f.size, f.lastModified].join('::'); }
+
+      function addFiles(list){
+        const incoming = Array.from(list||[]);
+        let added = 0;
+        incoming.forEach(f=>{
+          const fk = fileKey(f);
+          if (!filesStore.some(x=>fileKey(x)===fk)){
+            filesStore.push(f); added++;
+          }
+        });
+        if (added>0) renderFileList();
+      }
+
+      function removeFileByKey(key){
+        filesStore = filesStore.filter(f=>fileKey(f)!==key);
+        renderFileList();
+      }
+
+      function renderFileList(){
+        fileListUl.innerHTML='';
+        if (!filesStore.length){ fileList.style.display='none'; return; }
+        fileList.style.display='block';
+        filesStore.forEach(f=>{
+          const li=document.createElement('li');
+          const left=document.createElement('div');
+          left.textContent=`${f.name} (${(f.size/1024).toFixed(0)} КБ)`;
+          const rm=document.createElement('button');
+          rm.type='button'; rm.className='btn btn-danger'; rm.textContent='Удалить';
+          rm.addEventListener('click', ()=>removeFileByKey(fileKey(f)));
+          li.appendChild(left); li.appendChild(rm); fileListUl.appendChild(li);
+        });
+      }
+
+      pickBtn.addEventListener('click', ()=> inputEl.click());
+      inputEl.addEventListener('change', ()=>{
+        if (inputEl.files?.length){ addFiles(inputEl.files); inputEl.value=''; }
+      });
+
+      ['dragenter','dragover','dragleave','drop'].forEach(evt=>{
+        dropzone.addEventListener(evt, e=>{ e.preventDefault(); e.stopPropagation(); });
+      });
+      dropzone.addEventListener('dragover', ()=> dropzone.classList.add('dragover'));
+      dropzone.addEventListener('dragleave', ()=> dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', e=>{
+        dropzone.classList.remove('dragover');
+        const dt=e.dataTransfer;
+        if (dt?.files?.length){ addFiles(dt.files); }
+      });
+
+      window.__filesStore = ()=>filesStore;
+    })();
+    </script>
 
     <div class="row">
-      <button id="submit" type="submit" style="
-        display:inline-flex;align-items:center;justify-content:center;
-        padding:12px 20px;border-radius:10px;font-weight:500;border:none;cursor:pointer;
-        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
-        transition:background-color .25s,box-shadow .25s,transform .2s;
-        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
-      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
-         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Записаться</button>
+      <button id="submit" type="submit">Записаться</button>
     </div>
   </form>
 </div>
-
 <script>
-(function(){
-  // --- helpers ---
-  function getCookie(name) {
-    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-    return m ? m.pop() : '';
-  }
-  const csrftoken = getCookie('csrftoken');
+  (function(){
+    // ---- utils ----
+    function getCookie(name){
+      const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+      return m ? m.pop() : '';
+    }
+    const csrftoken = getCookie('csrftoken');
+    const $ = (id)=>document.getElementById(id);
 
-  const el = (id)=>document.getElementById(id);
-  const doctorId = el('doctor_id').value;
-  const dateEl = el('date');
-  const slotsWrap = el('slots-wrap');
-  const slotsBox = el('slots');
-  const errorsBox = el('form-errors');
-  const okBox = el('form-success');
-  const submitBtn = el('submit');
-  const attachInput = el('attachments');
+    // DOM
+    const dateEl      = $('date');
+    const slotsWrap   = $('slots-wrap');
+    const slotsBox    = $('slots');
+    const errorsBox   = $('form-errors');
+    const okBox       = $('form-success');
+    const submitBtn   = $('submit');
 
-  let selectedTime = null; // "HH:MM"
-  let lastSlots = [];      // ISO strings from API
+    const availRow    = $('avail-row');
+    const availDays   = $('avail-days');
+    const availRange  = $('avail-range');
+    const availReload = $('avail-reload');
+    const availNote   = $('avail-note');
 
-  function showError(msg){
-    errorsBox.style.display = 'block';
-    errorsBox.textContent = msg;
-    okBox.style.display = 'none';
-  }
-  function clearError(){
-    errorsBox.style.display = 'none';
-    errorsBox.textContent = '';
-  }
-  function showOk(msg){
-    okBox.style.display = 'block';
-    okBox.textContent = msg;
-    errorsBox.style.display = 'none';
-  }
+    // входные значения
+    let doctorId = ($('doctor_id')?.value || '').trim();
+    try{ doctorId = decodeURIComponent(doctorId).trim().replace(/^<|>$/g,''); }catch(_){}
 
-  function renderSlots(isoList){
-    slotsBox.innerHTML = '';
-    selectedTime = null;
+    // состояние
+    let selectedTime = null;
 
-    if (!isoList || !isoList.length){
-      slotsWrap.style.display = 'block';
-      slotsBox.innerHTML = '<div style="color:#6c757d;">Свободных слотов нет</div>';
-      return;
+    // helpers UI
+    function showError(msg){ errorsBox.style.display='block'; errorsBox.textContent=msg; okBox.style.display='none'; }
+    function clearError(){ errorsBox.style.display='none'; errorsBox.textContent=''; }
+    function showOk(msg){ okBox.style.display='block'; okBox.textContent=msg; errorsBox.style.display='none'; }
+
+    // дата min=today
+    (function ensureMinToday(){
+      const today = new Date(); today.setHours(0,0,0,0);
+      const iso = today.toISOString().slice(0,10);
+      if (dateEl) { dateEl.min = iso; if (!dateEl.value) dateEl.value = iso; }
+    })();
+
+    // ---- вспомогательное: фильтр будущих слотов для выбранной даты ----
+    function filterFutureSlotsForDate(slotsIsoList, dateStr){
+      if (!Array.isArray(slotsIsoList) || !dateStr) return [];
+      const today = new Date(); // локальное
+      const isToday = dateStr === today.toISOString().slice(0,10);
+      const threshold = isToday ? today : null; // показываем только будущее сегодня
+      return slotsIsoList.filter(iso=>{
+        const d = new Date(iso);
+        // строгое совпадение дня (на случай, если API вернул соседний день)
+        const sameDay = d.toISOString().slice(0,10) === dateStr;
+        if (!sameDay) return false;
+        if (threshold) return d.getTime() > threshold.getTime();
+        return true;
+      });
     }
 
-    isoList.forEach(iso=>{
-      const d = new Date(iso);
-      const hh = String(d.getHours()).padStart(2,'0');
-      const mm = String(d.getMinutes()).padStart(2,'0');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'secondary';
-      btn.textContent = `${hh}:${mm}`;
-      btn.style.minWidth = '80px';
+    // --- рендер слотов ---
+    function renderSlots(slots){
+      slotsBox.innerHTML = '';
+      selectedTime = null;
 
-      btn.addEventListener('click', ()=>{
-        slotsBox.querySelectorAll('button').forEach(b=> b.classList.remove('success'));
-        btn.classList.add('success');
-        selectedTime = `${hh}:${mm}`;
+      if (!slots || !slots.length){
+        slotsWrap.style.display = 'block';
+        slotsBox.innerHTML = '<div class="text-muted">Свободных слотов нет</div>';
+        return;
+      }
+
+      slots.forEach(iso=>{
+        const d  = new Date(iso);
+        const hh = String(d.getHours()).padStart(2,'0');
+        const mm = String(d.getMinutes()).padStart(2,'0');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'slot-btn';
+        btn.textContent = `${hh}:${mm}`;
+        btn.addEventListener('click', ()=>{
+          slotsBox.querySelectorAll('button').forEach(b=> b.classList.remove('active'));
+          btn.classList.add('active');
+          selectedTime = `${hh}:${mm}`;
+        });
+
+        slotsBox.appendChild(btn);
       });
 
-      slotsBox.appendChild(btn);
-    });
+      // активное состояние слота
+      const style = document.createElement('style');
+      style.textContent = `
+        .slot-btn.active{
+          background: rgba(40,167,69,.22);
+          border-color: rgba(40,167,69,.35);
+          box-shadow: 0 0 0 1px rgba(40,167,69,.35) inset, 0 6px 14px rgba(0,0,0,.18);
+        }
+      `;
+      document.head.appendChild(style);
 
-    slotsWrap.style.display = 'block';
-  }
-
-  async function loadSlots(){
-    clearError();
-    slotsWrap.style.display = 'none';
-    slotsBox.innerHTML = '';
-
-    const dateVal = dateEl.value;
-    if (!doctorId){
-      showError('Не найден доктор. Обратитесь к администратору.');
-      return;
-    }
-    if (!dateVal){
-      showError('Выберите дату.');
-      return;
+      slotsWrap.style.display = 'block';
     }
 
-    const url = `/api/schedule/public/availability/?doctor=${doctorId}&date=${dateVal}`;
-    let res, data;
-    try{
-      res = await fetch(url);
-      data = await res.json();
-    }catch(e){
-      showError('Ошибка сети при загрузке слотов.');
-      return;
-    }
-    if (!res.ok){
-      showError(data && data.detail ? data.detail : 'Ошибка при загрузке слотов.');
-      return;
-    }
+    // --- загрузка слотов за выбранную дату (с фильтрацией) ---
+    async function loadSlots(){
+      clearError();
+      if (!doctorId){ showError('Доктор не найден.'); return; }
+      if (!dateEl || !dateEl.value){ showError('Выберите дату.'); return; }
 
-    lastSlots = (data && data.slots) || [];
-    renderSlots(lastSlots);
-  }
+      slotsWrap.style.display = 'none';
+      slotsBox.innerHTML = '';
 
-  // Автозагрузка слотов при выборе даты
-  dateEl.addEventListener('change', loadSlots);
+      const url = `/api/schedule/public/availability/?doctor=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(dateEl.value)}`;
 
-  // Отправка формы
-  document.getElementById('book-form').addEventListener('submit', async ()=>{
-    clearError();
-    showOk('');
-
-    if (!doctorId){ showError('Доктор не найден.'); return; }
-    if (!dateEl.value){ showError('Выберите дату.'); return; }
-    if (!selectedTime){ showError('Выберите слот времени.'); return; }
-
-    const name = el('name').value.trim();
-    const phone = el('phone').value.trim();
-    const email = el('email').value.trim();
-    const description = el('description').value.trim();
-
-    if (!name || !phone || !email){
-      showError('Заполните имя, телефон и e-mail.');
-      return;
-    }
-
-    // Готовим FormData для multipart (чтобы файлы передались)
-    const fd = new FormData();
-    fd.append('doctor_id', doctorId);
-    fd.append('date', dateEl.value);   // YYYY-MM-DD
-    fd.append('time', selectedTime);   // HH:MM
-    fd.append('name', name);
-    fd.append('phone', phone);
-    fd.append('email', email);
-    fd.append('description', description);
-
-    // файлы
-    if (attachInput.files && attachInput.files.length){
-      for (const f of attachInput.files){
-        fd.append('attachments', f, f.name);
+      try{
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok){
+          throw new Error(data?.detail || 'Ошибка при загрузке слотов.');
+        }
+        // ✳️ Показываем ТОЛЬКО будущие слоты текущего дня; на другие дни — все, пришедшие от API
+        const filtered = filterFutureSlotsForDate(Array.isArray(data.slots) ? data.slots : [], dateEl.value);
+        renderSlots(filtered);
+      }catch(e){
+        showError(e.message || 'Ошибка сети при загрузке слотов.');
       }
     }
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Отправка...';
+    dateEl?.addEventListener('change', loadSlots);
 
-    let res, data;
-    try{
-      res = await fetch('/api/schedule/public/appointments/', {
-        method: 'POST',
-        headers: { 'X-CSRFToken': csrftoken }, // НЕ ставим Content-Type, пусть браузер проставит границы multipart
-        body: fd
+    // --- Доступные даты (опрос по дням) с корректным подсчётом будущих слотов для «сегодня» ---
+    const fmtISO = (d)=> d.toISOString().slice(0,10);
+    const plusDays = (d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+
+    async function loadAvailableDates(days=21){
+      if (!doctorId || !availDays) return;
+      availDays.innerHTML = '<span class="text-muted">Загрузка…</span>';
+      if (availNote) availNote.style.display = 'none';
+
+      const today = new Date(); today.setHours(0,0,0,0);
+      const todayStr = fmtISO(today);
+      const dates = Array.from({length: days}, (_,i)=> fmtISO( plusDays(today,i) ));
+
+      const poolSize = 6;
+      let idx = 0;
+      const results = new Array(dates.length);
+
+      async function worker(){
+        while (idx < dates.length){
+          const my = idx++;
+          const d = dates[my];
+          try{
+            const r = await fetch(`/api/schedule/public/availability/?doctor=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(d)}`);
+            const j = await r.json().catch(()=> ({}));
+            let slots = Array.isArray(j.slots) ? j.slots : [];
+            // ✳️ корректируем количество для сегодняшней даты — считаем только будущие слоты
+            if (d === todayStr){
+              slots = filterFutureSlotsForDate(slots, d);
+            }else{
+              // на всякий случай отфильтруем мусорные слоты не того дня
+              slots = slots.filter(iso => iso.slice(0,10) === d);
+            }
+            const count = slots.length;
+            results[my] = {date: d, count};
+          }catch(_){
+            results[my] = {date: d, count: 0};
+          }
+        }
+      }
+
+      await Promise.all(Array.from({length: poolSize}, worker));
+      const availOnly = results.filter(x => x && x.count > 0);
+
+      if (!availOnly.length){
+        availDays.innerHTML = '<span class="text-muted">В ближайшие дни свободных дат нет</span>';
+        return;
+      }
+
+      availDays.innerHTML = availOnly.map(r=>{
+        const label = new Date(r.date).toLocaleDateString(undefined, { day:'2-digit', month:'short', weekday:'short' });
+        return `<button type="button" class="day-pill" data-date="${r.date}">${label} <small>• ${r.count}</small></button>`;
+      }).join('');
+
+      availDays.querySelectorAll('.day-pill').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const d = btn.getAttribute('data-date');
+          if (dateEl){ dateEl.value = d; }
+          loadSlots();
+          if (availNote){
+            availNote.style.display = 'block';
+            availNote.textContent = `Выбрана дата: ${new Date(d).toLocaleDateString()}`;
+          }
+        });
       });
-      data = await res.json();
-    }catch(e){
-      showError('Ошибка сети при отправке заявки.');
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Записаться';
-      return;
     }
 
-    if (!res.ok){
-      const msg = (data && (data.detail ||
-                 (typeof data === 'object' ? Object.entries(data).map(([k,v])=> `${k}: ${Array.isArray(v)?v.join(', '):v}`).join('; ') : '')))
-                 || 'Ошибка при создании заявки.';
-      showError(msg);
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Записаться';
-      return;
-    }
+    availRange?.addEventListener('change', ()=> loadAvailableDates(parseInt(availRange.value||'21',10)));
+    availReload?.addEventListener('click', ()=> loadAvailableDates(parseInt(availRange.value||'21',10)));
 
-    // Успех
-    showOk('Заявка отправлена! Мы отправили подтверждение на ваш e-mail. Файлы доставлены врачу.');
-    // Очистим контактные поля и файлы, слоты перезагрузим чтобы занятые исчезли
-    el('name').value = '';
-    el('phone').value = '';
-    el('email').value = '';
-    el('description').value = '';
-    attachInput.value = '';
+    /* === Файлы (dropzone + input) === */
+    function getAllFiles(){
+      const set = new Map();
+      const push = (f)=>{
+        const key = [f.name, f.size, f.lastModified ?? -1].join('|');
+        if (!set.has(key)) set.set(key, f);
+      };
+      try{
+        const fromStore = (window.__filesStore && window.__filesStore()) || [];
+        fromStore.forEach(push);
+      }catch(_){}
+      const input = document.getElementById('attachments');
+      if (input && input.files && input.files.length){
+        Array.from(input.files).forEach(push);
+      }
+      return Array.from(set.values());
+    }
+// --- сабмит формы ---
+document.getElementById('book-form')?.addEventListener('submit', async ()=>{
+  clearError(); showOk('');
+
+  if (!doctorId){ showError('Доктор не найден.'); return; }
+  if (!dateEl?.value){ showError('Выберите дату.'); return; }
+  if (!selectedTime){ showError('Выберите слот времени.'); return; }
+
+  const name  = (document.getElementById('name')?.value || '').trim();
+  const phone = (document.getElementById('phone')?.value || '').trim();
+  const email = (document.getElementById('email')?.value || '').trim();
+  const description = (document.getElementById('description')?.value || '').trim();
+
+  if (!name || !phone || !email){ showError('Заполните имя, телефон и e-mail.'); return; }
+
+  // ✅ Проверка корректности формата телефона:
+  // должен начинаться с + и содержать от 10 до 15 цифр
+  const phonePattern = /^\+\d{10,15}$/;
+  if (!phonePattern.test(phone)) {
+    showError('Некорректный формат телефона. Используйте формат +XXXXXXXXXXX (от 10 до 15 цифр).');
+    return;
+  }
+
+  const fd = new FormData();
+  fd.append('doctor_id', doctorId);
+  fd.append('date', dateEl.value);
+  fd.append('time', selectedTime);
+  fd.append('name', name);
+  fd.append('phone', phone);
+  fd.append('email', email);
+  fd.append('description', description);
+
+  const allFiles = getAllFiles();
+  allFiles.forEach(f => fd.append('attachments', f, f.name));
+
+  submitBtn.disabled = true; submitBtn.textContent = 'Отправка...';
+
+  try{
+    const res = await fetch('/api/schedule/public/appointments/', {
+      method:'POST',
+      headers:{ 'X-CSRFToken': csrftoken },
+      body: fd
+    });
+    const data = await res.json();
+    if (!res.ok){ throw new Error(data?.detail || 'Ошибка при создании заявки.'); }
+
+    showOk('Заявка отправлена! Мы отправили подтверждение на ваш e-mail.');
+
+    ['name','phone','email','description'].forEach(id=>{
+      const n=document.getElementById(id);
+      if(n) n.value='';
+    });
+    const inp = document.getElementById('attachments');
+    if (inp) inp.value='';
     await loadSlots();
+  }catch(e){
+    showError(e.message || 'Ошибка сети при отправке заявки.');
+  }finally{
+    submitBtn.disabled = false; submitBtn.textContent = 'Записаться';
+  }
+});
 
-    submitBtn.disabled = false;
-    submitBtn.textContent = 'Записаться';
-  });
+    // --- init ---
+    if (!doctorId){
+      showError('Не передан ID доктора. Проверьте value у #doctor_id.');
+    }else{
+      loadAvailableDates(parseInt(availRange?.value || '21', 10));
+      loadSlots();
+    }
+  })();
+  </script>
 
-  // Если дата уже выбрана по умолчанию — подгрузим слоты сразу (удобно при возврате на страницу)
-  if (dateEl.value) { loadSlots(); }
-})();
-</script>
 {% endblock %}

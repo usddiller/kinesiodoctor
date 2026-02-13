@@ -2,7 +2,13 @@
 {% block title %}Пост врача{% endblock %}
 
 {% block content %}
-<div class="card">
+<div class="card" style="
+  background: rgba(0,0,0,0.6);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 0 25px rgba(0,0,0,0.3);
+">
   <h2>Пост врача</h2>
 
   <form id="post-form" method="post" enctype="multipart/form-data">
@@ -47,8 +53,8 @@
 
     <hr>
     <h3 style="margin:0 0 8px;">Добавить новые файлы</h3>
-    <p style="margin:0 0 10px;color:#6c757d;">
-      Можно добавлять файлы сколько угодно раз. Каждый следующий инпут не перезаписывает предыдущие.
+    <p style="margin:0 0 10px;color:#fff;">
+      Можно добавлять файлы сколько угодно раз. Каждый новый инпут не перезаписывает предыдущие.
     </p>
 
     <div id="files-container" style="display:flex;flex-direction:column;gap:10px;">
@@ -150,13 +156,11 @@
     bindRow(row);
   }
 
-  // Привязка уже существующей первой строки
   container.querySelectorAll('.file-row').forEach(bindRow);
 
   addBtn.addEventListener('click', addRow);
 
   clearBtn.addEventListener('click', () => {
-    // Удалим все строки, кроме первой; первую обнулим
     const rows = container.querySelectorAll('.file-row');
     rows.forEach((row, idx) => {
       if (idx === 0){

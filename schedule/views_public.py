@@ -15,7 +15,11 @@ from .serializers import (
     AppointmentCreateSerializer,
 )
 from .utils import generate_day_slots
-
+# вверху файла:
+from datetime import datetime, timedelta
+# ...
+from .utils import generate_day_slots, generate_available_dates
+from urllib.parse import unquote
 User = get_user_model()
 
 
@@ -129,3 +133,81 @@ class PublicAppointmentCreateView(APIView):
             "description": appt.description
         }
         return Response(out, status=status.HTTP_201_CREATED)
+class PublicAvailabilityDatesView(APIView):
+    """
+    Доступные даты с количеством слотов за диапазон.
+    GET-параметры:
+      - doctor: UUID (обязательно)
+      - start: YYYY-MM-DD (необязательно, по умолчанию сегодня)
+      - end:   YYYY-MM-DD (необязательно, по умолчанию +21 день)
+    Ограничение: не более 62 дней за раз.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, *args, **kwargs):
+        doctor_id = request.query_params.get("doctor")
+        if not doctor_id:
+            return Response({"detail": "Не указан doctor"}, status=400)
+
+        try:
+            doctor_uuid = UUID(doctor_id)
+        except ValueError:
+            return Response({"detail": "Некорректный UUID доктора"}, status=400)
+
+        try:
+            doctor = User.objects.get(id=doctor_uuid, role="DOCTOR", is_active=True)
+        except User.DoesNotExist:
+            return Response({"detail": "Врач не найден"}, status=404)
+
+        # даты
+        tz_today = timezone.localdate()
+        start_str = request.query_params.get("start")
+        end_str   = request.query_params.get("end")
+
+        def _parse(dstr, default):
+            if not dstr:
+                return default
+            try:
+                return datetime.strptime(dstr, "%Y-%m-%d").date()
+            except ValueError:
+                return None
+
+        start_date = _parse(start_str, tz_today)
+        end_date   = _parse(end_str, tz_today + timedelta(days=21))
+
+        if not start_date or not end_date:
+            return Response({"detail": "Неверный формат дат. Ожидается YYYY-MM-DD."}, status=400)
+
+        # нормализация и лимит
+        if end_date < start_date:
+            start_date, end_date = end_date, start_date
+        if (end_date - start_date).days > 62:
+            end_date = start_date + timedelta(days=62)
+
+        days = generate_available_dates(doctor, start_date, end_date)
+        return Response({"days": days})
+
+
+class PublicAvailabilityView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, *args, **kwargs):
+        doctor_raw = request.query_params.get("doctor")
+        if not doctor_raw:
+            return Response({"detail": "Не указан doctor"}, status=400)
+
+        # нормализуем то, что пришло в query (?doctor=%3CID%3E или ' <id> ')
+        doctor_id = unquote(doctor_raw).strip().strip("<>").strip()
+
+        # ищем по pk, это универсально и для UUIDField, и для IntegerField
+        try:
+            doctor = User.objects.get(pk=doctor_id, role="DOCTOR", is_active=True)
+        except User.DoesNotExist:
+            return Response({"detail": "Врач не найден"}, status=404)
+
+        q = AvailabilityQuerySerializer(data=request.query_params)
+        q.is_valid(raise_exception=True)
+        date = q.validated_data["date"]
+
+        slots = generate_day_slots(doctor, date)
+        return Response({"slots": slots})

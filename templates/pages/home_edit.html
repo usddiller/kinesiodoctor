@@ -2,20 +2,20 @@
 {% block title %}Редактировать главную{% endblock %}
 
 {% block content %}
-<div class="card">
-  <h2>Редактировать главную страницу</h2>
+<div class="card" style="background-color: rgba(0,0,0,.7)">
+   <h2>Редактировать главную страницу</h2>
   <form method="post">
     {% csrf_token %}
-    <div class="row">
+    <!-- <div class="row">
       <label>Заголовок</label>
       {{ form.title }}
-    </div>
+    </div> -->
     <div class="row" style="width:100%;max-width:none;">
       <label>Текст</label>
       {{ form.body }}
     </div>
     <div class="row" style="gap:8px;">
-      <button type="submit" class="primary">Сохранить</button>
+      <button type="submit" class="primary" style="color: black;">Сохранить</button>
       <a href="{% url 'home' %}" class="secondary" style="text-decoration:none;padding:12px 20px;border-radius:10px;">Отмена</a>
     </div>
   </form>

@@ -2,14 +2,62 @@
 {% block title %}Удалить пост{% endblock %}
 
 {% block content %}
-<div class="card">
-  <h2>Удалить пост</h2>
-  <p>Вы уверены, что хотите удалить: <strong>{{ object.title }}</strong>?</p>
+<section class="card" style="max-width:640px;margin:28px auto;padding:22px 22px 20px;border-radius:16px;background:rgba(0,0,0,.75);border:1px solid rgba(255,255,255,.12);">
+  <h2 style="margin-top:0;margin-bottom:14px;color:#d1d5db;">Удалить пост</h2>
 
-  <form method="post">
+  <div style="
+    margin:12px 0 18px; padding:14px 16px; border-radius:10px;
+    background:rgba(220,53,69,.12); border:1px solid rgba(220,53,69,.35); color:#fff;">
+    Это действие необратимо. Будет удалён пост: <strong style="color:#fff">{{ object.title }}</strong>.
+  </div>
+
+  <form method="post" style="margin:0">
     {% csrf_token %}
-    <button type="submit" class="danger">Удалить</button>
-    <a href="{% url 'home' %}" class="secondary" style="text-decoration:none;padding:12px 20px;border-radius:10px;">Отмена</a>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <!-- Кнопка удаления (красная, как в ленте) -->
+      <button type="submit" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:12px 18px;border-radius:10px;font-weight:600;cursor:pointer;
+        background:rgba(220,53,69,.22); color:#fff; border:1px solid rgba(220,53,69,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+        min-height:44px;">
+        Удалить
+      </button>
+
+      <!-- Отмена (бирюзовая, как «Новый пост»/«Изменить») -->
+      <a href="{% url 'home' %}" style="
+        display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
+        padding:12px 18px;border-radius:10px;font-weight:600;
+        background:rgba(14,66,67,.22); color:#fff; border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+        min-height:44px;">
+        Отмена
+      </a>
+    </div>
   </form>
-</div>
+</section>
+
+<script>
+  // Ховеры/фокус — как на странице с постами
+  (function(){
+    const reds = document.querySelectorAll('button[type="submit"]');
+    reds.forEach(b=>{
+      b.addEventListener('mouseover', ()=>{ b.style.background='rgba(220,53,69,.30)'; b.style.transform='translateY(-1px)'; });
+      b.addEventListener('mouseout',  ()=>{ b.style.background='rgba(220,53,69,.22)'; b.style.transform='translateY(0)'; });
+      b.addEventListener('focus',     ()=>{ b.style.background='rgba(220,53,69,.30)'; });
+      b.addEventListener('blur',      ()=>{ b.style.background='rgba(220,53,69,.22)'; });
+    });
+
+    const greens = document.querySelectorAll('a[href][style*="14,66,67"]');
+    greens.forEach(a=>{
+      a.addEventListener('mouseover', ()=>{ a.style.background='rgba(14,66,67,.30)'; a.style.transform='translateY(-1px)'; });
+      a.addEventListener('mouseout',  ()=>{ a.style.background='rgba(14,66,67,.22)'; a.style.transform='translateY(0)'; });
+      a.addEventListener('focus',     ()=>{ a.style.background='rgba(14,66,67,.30)'; });
+      a.addEventListener('blur',      ()=>{ a.style.background='rgba(14,66,67,.22)'; });
+    });
+  })();
+</script>
 {% endblock %}

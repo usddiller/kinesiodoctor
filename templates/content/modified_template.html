@@ -1,0 +1,241 @@
+<!--
+  Updated template based on the original provided by the user.
+
+  Changes made:
+  1. Posts now span the full width of the viewport on mobile devices (below 720px).
+     We achieve this by removing the fixed max‑width on the feed and forcing
+     each post card to be 100vw wide with a negative translation to center it.
+  2. Fixed the expand/collapse logic for the description text.  The original
+     code did not set an initial dataset value on the `.ig‑text` element, so
+     the fader gradient and the ellipsis line clamp were not applied on first
+     render.  We now explicitly set the initial collapsed or expanded state
+     depending on whether the content overflows.
+-->
+{% extends "base.html" %}
+{% block title %}Результаты и новости{% endblock %}
+
+{% block content %}
+<section class="card" style="margin-top:24px;">
+  <h2>Результаты и новости</h2>
+
+  {% if posts %}
+    <div class="ig-feed" style="display:grid;grid-template-columns:1fr;gap:20px;max-width:840px;margin:0 auto;">
+      {% for p in posts %}
+        <article class="card ig-post" style="padding:0; overflow:hidden; border-radius:12px;">
+          <!-- Карусель -->
+          <div class="ig-carousel" data-post="{{ p.id }}" style="position:relative;width:100%;max-height:640px;aspect-ratio:4/3;overflow:hidden;">
+            <div class="ig-track" style="display:flex;transition:transform .3s ease;">
+              {% for m in p.media.all %}
+                <div class="ig-slide" style="min-width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
+                  {% if m.kind == "image" %}
+                    <img src="{{ m.file.url }}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">
+                  {% else %}
+                    <video src="{{ m.file.url }}" controls playsinline style="width:100%;height:100%;object-fit:contain;display:block;"></video>
+                  {% endif %}
+                </div>
+              {% empty %}
+                <div class="ig-slide" style="min-width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#fff;background:#111;">
+                  Нет медиа
+                </div>
+              {% endfor %}
+            </div>
+
+            {% if p.media.count > 1 %}
+              <!-- ПК-стрелки (на мобиле скрываем через CSS) -->
+              <button class="ig-prev" aria-label="prev" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);border:none;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.45);color:#fff;font-size:18px;cursor:pointer;">‹</button>
+              <button class="ig-next" aria-label="next" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;border-radius:50%;width:42px;height:42px;background:rgba(0,0,0,.45);color:#fff;font-size:18px;cursor:pointer;">›</button>
+              <div class="ig-dots" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px;">
+                {% for _ in p.media.all %}
+                  <span class="ig-dot" style="width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.6);display:block;"></span>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="ig-body" style="padding:16px 18px 18px;">
+            <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;">
+              <h3 style="margin:0;font-size:22px;">{{ p.title }}</h3>
+              <span style="color:#6c757d;font-size:14px;">{{ p.created_at|date:"d.m.Y H:i" }}</span>
+            </div>
+
+            <!-- Сворачиваемый текст: кликабельна вся зона .ig-text -->
+            <div class="ig-text" data-expanded="false" style="margin-top:10px; position:relative; cursor:pointer;">
+              <div class="ig-text-content" style="
+                display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;
+                overflow:hidden; white-space:normal; line-height:1.6;">
+                {{ p.text|linebreaksbr }}
+              </div>
+              <!-- Кнопка для доступности (скрыта визуально) -->
+              <button class="ig-toggle"
+                aria-expanded="false"
+                style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">Показать больше</button>
+              <div class="ig-fader" style="pointer-events:none;position:absolute;left:0;right:0;bottom:0;height:28px;background:linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.25) 100%);display:none;"></div>
+            </div>
+
+            {% if request.user.is_authenticated and request.user.role == "DOCTOR" and p.doctor_id == request.user.id %}
+              <div class="actions" style="display:flex;gap:8px;margin-top:12px;">
+                <a href="{% url 'content:post_edit' p.pk %}" style="
+                  display:inline-flex;align-items:center;justify-content:center;
+                  padding:8px 12px;border-radius:8px;font-weight:500;text-decoration:none;
+                  background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+                  transition:background-color .25s,box-shadow .25s,transform .2s;
+                  box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+                " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+                   onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Изменить</a>
+                <a href="{% url 'content:post_delete' p.pk %}" style="
+                  display:inline-flex;align-items:center;justify-content:center;
+                  padding:8px 12px;border-radius:8px;font-weight:500;text-decoration:none;
+                  background:rgba(220,53,69,.22);color:#fff;border:1px solid rgba(220,53,69,.35);
+                  transition:background-color .25s,box-shadow .25s,transform .2s;
+                  box-shadow:0 0 0 1px rgba(220,53,69,.35) inset,0 6px 14px rgba(0,0,0,.18);
+                " onmouseover="this.style.background='rgba(220,53,69,.30)';this.style.transform='translateY(-1px)'"
+                   onmouseout="this.style.background='rgba(220,53,69,.22)';this.style.transform='translateY(0)'">Удалить</a>
+              </div>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>Пока нет постов.</p>
+  {% endif %}
+
+  {% if request.user.is_authenticated and request.user.role == "DOCTOR" %}
+    <div style="margin-top:16px;max-width:840px;margin-left:auto;margin-right:auto;text-align:center;">
+      <a href="{% url 'content:post_create' %}" style="
+        display:inline-flex;align-items:center;justify-content:center;
+        padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;
+        background:rgba(14,66,67,.22);color:#fff;border:1px solid rgba(14,66,67,.35);
+        transition:background-color .25s,box-shadow .25s,transform .2s;
+        box-shadow:0 0 0 1px rgba(14,66,67,.35) inset,0 6px 14px rgba(0,0,0,.18);
+      " onmouseover="this.style.background='rgba(14,66,67,.30)';this.style.transform='translateY(-1px)'"
+         onmouseout="this.style.background='rgba(14,66,67,.22)';this.style.transform='translateY(0)'">Новый пост</a>
+    </div>
+  {% endif %}
+</section>
+
+<style>
+  /* Ровные скругления у поста */
+  .ig-post{ border:1px solid rgba(255,255,255,.08); border-radius:12px; overflow:hidden; }
+
+  /* На мобиле: медиаблок — ровно на ширину экрана, без квадратного аспекта */
+  @media (max-width: 720px){
+    /* стрелки скрываем — свайпы остаются */
+    .ig-prev, .ig-next{ display:none !important; }
+
+    /* full-bleed карусель: перекрываем inline aspect-ratio */
+    .ig-carousel{
+      width:100vw !important;
+      max-height:none !important;
+      aspect-ratio:auto !important;
+      height:auto !important;
+      margin-left:50vw !important;
+      transform:translateX(-50vw) !important;
+    }
+    .ig-slide img,
+    .ig-slide video{
+      width:100vw !important;
+      height:auto !important;
+      object-fit:cover;
+      display:block;
+    }
+
+    /* NEW: make the whole post card full width on mobile */
+    .ig-feed{
+      max-width:none !important;
+      margin-left:0 !important;
+      margin-right:0 !important;
+    }
+    .ig-post{
+      width:100vw !important;
+      margin-left:50vw !important;
+      transform:translateX(-50vw) !important;
+      border-radius:0 !important;
+    }
+  }
+
+  /* Фейдер для «обрезки» текста в свернутом состоянии показываем, когда есть обрезка */
+  .ig-text[data-expanded="false"] .ig-fader{ display:block !important; }
+</style>
+
+<script>
+(function(){
+  function setupCarousel(root){
+    const track = root.querySelector('.ig-track');
+    const slides = root.querySelectorAll('.ig-slide');
+    const dots = root.querySelectorAll('.ig-dot');
+    const prev = root.querySelector('.ig-prev');
+    const next = root.querySelector('.ig-next');
+    let i = 0;
+
+    function update(){
+      track.style.transform = 'translateX(' + (-i * 100) + '%)';
+      if (dots.length){
+        dots.forEach((d,idx)=> d.style.background = idx===i ? 'white' : 'rgba(255,255,255,.6)');
+      }
+    }
+
+    if (prev) prev.addEventListener('click', ()=>{ i = (i - 1 + slides.length) % slides.length; update(); });
+    if (next) next.addEventListener('click', ()=>{ i = (i + 1) % slides.length; update(); });
+
+    // Свайпы
+    let sx = 0, dx = 0;
+    root.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, {passive:true});
+    root.addEventListener('touchmove',  e => { dx = e.touches[0].clientX - sx; }, {passive:true});
+    root.addEventListener('touchend',   () => {
+      if (Math.abs(dx) > 40){
+        if (dx < 0) i = (i + 1) % slides.length; else i = (i - 1 + slides.length) % slides.length;
+        update();
+      }
+      sx = dx = 0;
+    });
+
+    update();
+  }
+
+  document.querySelectorAll('.ig-carousel').forEach(setupCarousel);
+
+  // Сворачивание по клику на всю зону текста (кроме ссылок и кнопок)
+  document.querySelectorAll('.ig-text').forEach(function(box){
+    const content = box.querySelector('.ig-text-content');
+    const fader = box.querySelector('.ig-fader');
+    const btn = box.querySelector('.ig-toggle'); // для доступности
+    if (!content) return;
+
+    // Проверка: есть ли реальная обрезка
+    const needsClamp = () => content.scrollHeight > content.clientHeight + 1;
+
+    function setExpanded(on){
+      box.dataset.expanded = on ? 'true' : 'false';
+      if (btn) btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      // If expanded, remove line clamp; if collapsed, set it back to 6 lines
+      content.style.webkitLineClamp = on ? 'unset' : (getComputedStyle(content).webkitLineClamp || '6');
+    }
+
+    // Изначально: свернуто, если обрезка нужна; иначе развёрнуто
+    // Используем setTimeout для корректного расчета высоты после рендера
+    setTimeout(()=>{
+      const clampNeeded = needsClamp();
+      setExpanded(!clampNeeded);
+      if (!clampNeeded){
+        // нет обрезки — делаем курсор обычным и скрываем фейдер
+        box.style.cursor = 'default';
+        if (fader) fader.style.display = 'none';
+      }
+    },0);
+
+    box.addEventListener('click', function(e){
+      const t = e.target;
+      if (t.closest('a, button')) return; // не мешаем клику по ссылкам/кнопкам
+      const expanded = box.dataset.expanded === 'true';
+      setExpanded(!expanded);
+    });
+
+    // Доп: поддержка клавиатуры через скрытую кнопку
+    if (btn){
+      btn.addEventListener('click', (e)=>{ e.preventDefault(); box.click(); });
+    }
+  });
+})();
+</script>
+{% endblock %}

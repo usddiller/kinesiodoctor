@@ -2,104 +2,181 @@
 {% block title %}Главная{% endblock %}
 
 {% block content %}
-<section class="card hero">
-  <div>
-    <span class="pill">Кинезиологический подход</span>
-    <h1 class="title">Кинезиологическая коррекция нарушений</h1>
+<section class="card hero" style="background: rgba(0,0,0,0.6); color: white; position: relative;">
 
-    <p class="lead" style="margin-bottom:10px">
-      Кинезиологическая коррекция включает работу с:
-    </p>
-    <ul style="margin:0 0 12px 18px; line-height:1.6;">
-      <li>нарушениями опорно-двигательного аппарата и суставными дисфункциями;</li>
-      <li>дисфункциями вегетативной нервной системы;</li>
-      <li>патологической активностью примитивных рефлексов;</li>
-      <li>эмоциональными и иными нарушениями целостности организма;</li>
-      <li>с применением свето-цветового воздействия.</li>
-    </ul>
+  <div class="hero-grid">
+    <!-- Левая колонка -->
+    <div class="hero-main">
+      <h1 class="title">Кинезиологическая коррекция нарушений</h1>
+      <p class="lead" >КИНЕЗИОЛОГИЧЕСКАЯ КОРРЕКЦИЯ ВКЛЮЧАЕТ РАБОТУ С:</p>
+
+      <ul class="points">
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+          <span>дисфункциями вегетативной нервной системы;</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+          <span>патологической активностью примитивных рефлексов;</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+          <span>эмоциональными и иными нарушениями целостности организма;</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+          <span>с применением свето-цветового воздействия;</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+          <span>нарушениями опорно-двигательного аппарата и суставными дисфункциями(боли,блоки в спине, суставах);</span>
+        </li>
+      </ul>
+
+      <div class="cta">
+        <a href="{% url 'book' %}" style="
+          display:flex; align-items:center; justify-content:center;
+          padding:16px 32px; border-radius:9999px; font-weight:600; cursor:pointer;
+          background:#000; color:#fff; border:2px solid #fff;
+          transition: background-color .25s, box-shadow .25s, transform .2s;
+          box-shadow: 0 6px 16px rgba(0,0,0,.35);
+          text-decoration:none; font-size:18px; width:100%; max-width:400px;
+        ">Записаться на приём ⭢</a>
+      </div>
 
 
-  </div>
+    </div>
 
-  <div class="service card" style="padding:18px">
-    <div style="white-space:pre-wrap">{{ hp.body }}</div>
+    <!-- Правая колонка: редактируемый блок врача -->
+    <div class="hero-note">
+      {{ hp.body }}
+    </div>
   </div>
 </section>
-
 <section class="card">
   <h2>Перечень услуг</h2>
-
-  <div class="services" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Кинезиологический скрининг и диагностика</h4>
-      <p style="margin:0;color:#495057">Оценка биомеханики, выявление функциональных дисбалансов.</p>
+  <div class="services-split">
+    <div class="services" id="svcList">
+      <div id="svcTrack"></div>
     </div>
 
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Кинезиологическая коррекция осанки</h4>
-      <p style="margin:0;color:#495057">Выравнивание постуральных цепей, разгрузка перегруженных сегментов.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Кинезиологическая коррекция суставных дисфункций</h4>
-      <p style="margin:0;color:#495057">Оптимизация объёма и качества движений в суставах.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Нормализация мышечного тонуса и баланса</h4>
-      <p style="margin:0;color:#495057">Активация слабых и релаксация гипертонусных мышц.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Восстановление двигательных паттернов</h4>
-      <p style="margin:0;color:#495057">Перенастройка координации и устойчивости движений.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Работа с вегетативной нервной системой</h4>
-      <p style="margin:0;color:#495057">Регуляция симпато-парасимпатического баланса.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Снижение активности примитивных рефлексов</h4>
-      <p style="margin:0;color:#495057">Коррекция сохранённых ранних рефлекторных реакций.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Кинезиологические техники для регуляции эмоций</h4>
-      <p style="margin:0;color:#495057">Стабилизация эмоциональных реакций и стресс-ответа.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Свето-цветовое воздействие</h4>
-      <p style="margin:0;color:#495057">Спектральные протоколы как часть кинезиологической коррекции.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Кинезиологический лимфодренаж</h4>
-      <p style="margin:0;color:#495057">Антиотёчная поддержка и улучшение трофики тканей.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Кинезиологическая профилактика перегрузок</h4>
-      <p style="margin:0;color:#495057">Поддержка активных пользователей и спортсменов.</p>
-    </div>
-
-    <div class="service card" style="padding:14px">
-      <h4 style="margin:0 0 6px">Индивидуальные домашние программы</h4>
-      <p style="margin:0;color:#495057">Подбор упражнений для закрепления результата.</p>
+    <div class="service-detail">
+      <h3 id="svcTitle">Выберите услугу</h3>
+      <p id="svcDesc">Прокрутите список слева — описание выбранной позиции появится здесь.</p>
     </div>
   </div>
 </section>
-<script>
-  document.addEventListener('DOMContentLoaded', ()=>{
-    document.querySelectorAll('.services .service.card').forEach(card=>{
-      card.addEventListener('click', e=>{
-        card.classList.toggle('open');
-      });
-    });
-  });
-  </script>
 
+<script>
+(function(){
+  const data = [
+    ["Кинезиологический скрининг и диагностика",
+     "Комплексная оценка биомеханики тела с использованием кинезиологических тестов. Выявление функциональных дисбалансов, нарушений в работе мышц, суставов и нервной системы. Результаты позволяют определить первопричину жалоб и построить индивидуальную программу коррекции."],
+    ["Кинезиологическая коррекция осанки",
+     "Выравнивание постуральных цепей и восстановление правильного положения позвоночника и таза. Используются техники для снижения избыточного напряжения, активации слабых групп и оптимизации статики. Цель – формирование устойчивой, симметричной и физиологически правильной осанки."],
+    ["Кинезиологическая коррекция суставных дисфункций",
+     "Работа с ограничениями подвижности и болевыми блоками в суставах. Коррекция биомеханики с помощью мягких мануальных техник и мышечного тестирования. Восстанавливается амплитуда движения, уменьшается дискомфорт, улучшается функциональное состояние суставов."],
+    ["Нормализация мышечного тонуса и баланса",
+     "Определение зон гипертонуса и слабости, восстановление баланса между мышечными группами. Применяются техники активации, релаксации и сенсомоторной интеграции. Это улучшает координацию движений и снижает риск перегрузок."],
+    ["Восстановление двигательных паттернов",
+     "Перенастройка стереотипов движения, утраченных после травм или хронических перегрузок. Используются специальные упражнения для восстановления правильной последовательности включения мышц. Это повышает эффективность движений и снижает нагрузку на суставы и связки."],
+    ["Работа с вегетативной нервной системой",
+     "Регуляция баланса между симпатическим и парасимпатическим отделами. Техники направлены на снижение уровня стресса, улучшение сна, нормализацию работы внутренних органов и общего самочувствия."],
+    ["Снижение активности примитивных рефлексов",
+     "Определение и коррекция сохранённых ранних рефлекторных реакций, мешающих развитию моторики, речи и когнитивных функций. Работа проводится мягкими нейрокинезиологическими приёмами и упражнениями."],
+    ["Кинезиологические техники для регуляции эмоций",
+     "Использование телесных методик для стабилизации эмоционального состояния. Коррекция психоэмоционального фона помогает снизить тревожность, повысить стрессоустойчивость и улучшить общее качество жизни."],
+    ["Свето-цветовое воздействие",
+     "Применение специальных спектральных протоколов для коррекции работы нервной системы. Цветотерапия в сочетании с кинезиологией помогает восстановить энергетический баланс и ускорить процессы восстановления организма."],
+    ["Кинезиологический лимфодренаж",
+     "Методика мягкой стимуляции лимфатической системы, направленная на уменьшение отёков, улучшение кровообращения и питания тканей. Эффективна при хронической усталости, тяжести в ногах и нарушениях обмена веществ."],
+    ["Кинезиологическая профилактика перегрузок",
+     "Комплексная работа, направленная на предотвращение травм и функциональных нарушений у активных людей и спортсменов. Включает тестирование, коррекцию слабых зон и подбор специальных упражнений."],
+    ["Индивидуальные домашние программы",
+     "Разработка персональных комплексов упражнений и техник самопомощи. Программы подбираются для закрепления результатов коррекции и самостоятельного поддержания здоровья в домашних условиях."]
+  ];
+
+  const list = document.getElementById('svcList');
+  const track = document.getElementById('svcTrack');
+  const titleEl = document.getElementById('svcTitle');
+  const descEl  = document.getElementById('svcDesc');
+
+  // Создаём батч
+  function buildSet(){
+    const wrap = document.createElement('div');
+    wrap.className = 'svc-set';
+    data.forEach(([t,d])=>{
+      const div = document.createElement('div');
+      div.className = 'service card';
+      div.innerHTML = `<h4>${t}</h4><p>${d}</p>`;
+      wrap.appendChild(div);
+    });
+    return wrap;
+  }
+
+  // Изначально три батча
+  for(let i=0;i<3;i++){
+    track.appendChild(buildSet());
+  }
+
+  // Обновление активного по центру
+  function highlightCenter(){
+    const lb = list.getBoundingClientRect();
+    const cy = lb.top + lb.height/2;
+    const cards = track.querySelectorAll('.service.card');
+    let best=null,bestDist=Infinity;
+    cards.forEach(card=>{
+      const cb = card.getBoundingClientRect();
+      const ccy = cb.top + cb.height/2;
+      const dist = Math.abs(ccy - cy);
+      if(dist < bestDist){ bestDist=dist; best=card; }
+    });
+    if(best){
+      cards.forEach(el=>el.classList.remove('active'));
+      best.classList.add('active');
+      titleEl.textContent = best.querySelector('h4').textContent;
+      descEl.textContent  = best.querySelector('p').textContent;
+    }
+  }
+
+  // При скролле — подсветка
+  list.addEventListener('scroll',()=>{ requestAnimationFrame(highlightCenter); });
+
+  // При клике — тоже выбор
+  track.addEventListener('click',e=>{
+    const card = e.target.closest('.service.card');
+    if(!card) return;
+    track.querySelectorAll('.service.card').forEach(el=>el.classList.remove('active'));
+    card.classList.add('active');
+    titleEl.textContent = card.querySelector('h4').textContent;
+    descEl.textContent  = card.querySelector('p').textContent;
+  });
+
+  // Бесконечность: добавляем батчи вниз/вверх при прокрутке
+  list.addEventListener('scroll',()=>{
+    const max = list.scrollHeight - list.clientHeight;
+    if(list.scrollTop > max*0.8){
+      track.appendChild(buildSet());
+    }
+    if(list.scrollTop < max*0.2){
+      track.insertBefore(buildSet(), track.firstChild);
+      list.scrollTop += list.clientHeight; // компенсируем смещение
+    }
+  });
+
+  // Первичная подсветка
+  highlightCenter();
+})();
+</script>
 
 {% endblock %}
